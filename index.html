@@ -21332,8 +21332,8 @@ html body main.wrap section.panel .v154tool.v154tool button:active,html body mai
 (function(){
 'use strict';
 var AK='htp_mms_att_v1';   // purani local key (sirf ek baar migrate hoti hai); ab data 'att' module se Google Sheet par sync
-var ST={P:{l:'Present',s:'P',c:'#16a34a',bg:'#dcfce7'},A:{l:'Absent',s:'A',c:'#dc2626',bg:'#fee2e2'},L:{l:'Leave',s:'L',c:'#d97706',bg:'#fef3c7'},H:{l:'Half Day',s:'½',c:'#7c3aed',bg:'#ede9fe'},WO:{l:'Week Off',s:'WO',c:'#475569',bg:'#e2e8f0'},HO:{l:'Holiday',s:'HO',c:'#0e7490',bg:'#cffafe'}};
-var ORDER=['P','A','L','H','WO','HO'],SHIFTS=['General','A','B','C'];
+var ST={OD:{l:'On Duty',s:'OD',c:'#0d9488',bg:'#ccfbf1'},CO:{l:'Comp-Off',s:'CO',c:'#0891b2',bg:'#cffafe'},P:{l:'Present',s:'P',c:'#16a34a',bg:'#dcfce7'},A:{l:'Absent',s:'A',c:'#dc2626',bg:'#fee2e2'},L:{l:'Leave',s:'L',c:'#d97706',bg:'#fef3c7'},H:{l:'Half Day',s:'½',c:'#7c3aed',bg:'#ede9fe'},WO:{l:'Week Off',s:'WO',c:'#475569',bg:'#e2e8f0'},HO:{l:'Holiday',s:'HO',c:'#0e7490',bg:'#cffafe'}};
+var ORDER=['P','A','L','H','OD','CO','WO','HO'],SHIFTS=['General','A','B','C'];
 var DB={},view='list',curDate=ymd(new Date()),curMonth=ymd(new Date()).slice(0,7),open={};
 function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function $(s,r){return (r||document).querySelector(s)}
@@ -21345,8 +21345,8 @@ function dayName(s){return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][pd(s).get
 function attArr(){try{if(!Array.isArray(data.att))data.att=[];return data.att}catch(e){return []}}
 function load(){
  DB={};
- attArr().forEach(function(x){if(!x||!x.date||!x.name)return;if(!(x.status||x.shift||x.timeIn||x.timeOut||x.ot||x.remark))return;
-  (DB[x.date]||(DB[x.date]={}))[x.name]={s:x.status||'',sh:x.shift||'',i:x.timeIn||'',o:x.timeOut||'',ot:x.ot||'',r:x.remark||'',u:x.unl?1:0}});
+ attArr().forEach(function(x){if(!x||!x.date||!x.name)return;if(!(x.status||x.shift||x.timeIn||x.timeOut||x.ot||x.remark||x.late))return;
+  (DB[x.date]||(DB[x.date]={}))[x.name]={s:x.status||'',sh:x.shift||'',i:x.timeIn||'',o:x.timeOut||'',ot:x.ot||'',r:x.remark||'',u:x.unl?1:0,lt:x.late?1:0,sf:x.sf?1:0,ap:x.ap?1:0,by:x.by||''}});
 }
 /* purani device-local attendance ek baar sync wale 'att' module me chali jaye */
 function migrateLegacy(){
@@ -21357,8 +21357,8 @@ function migrateLegacy(){
 }
 function findRec(d,n){var a=attArr();for(var i=0;i<a.length;i++){if(a[i]&&a[i].date===d&&a[i].name===n)return i}return -1}
 function upsert(d,n,r){
- var a=attArr(),i=findRec(d,n),rec={id:d+'|'+n,date:d,name:n,status:r.s||'',shift:r.sh||'',timeIn:r.i||'',timeOut:r.o||'',ot:r.ot||'',remark:r.r||'',unl:r.u?1:0};
- if(i>=0){var o=a[i];if(o.status===rec.status&&o.shift===rec.shift&&o.timeIn===rec.timeIn&&o.timeOut===rec.timeOut&&String(o.ot)===String(rec.ot)&&o.remark===rec.remark&&!!o.unl===!!rec.unl)return;rec.id=o.id||rec.id;if(o._sid)rec._sid=o._sid;a[i]=rec}else a.push(rec);
+ var a=attArr(),i=findRec(d,n),rec={id:d+'|'+n,date:d,name:n,status:r.s||'',shift:r.sh||'',timeIn:r.i||'',timeOut:r.o||'',ot:r.ot||'',remark:r.r||'',unl:r.u?1:0,late:r.lt?1:0,sf:r.sf?1:0,ap:r.ap?1:0,by:r.by||''};
+ if(i>=0){var o=a[i];if(o.status===rec.status&&o.shift===rec.shift&&o.timeIn===rec.timeIn&&o.timeOut===rec.timeOut&&String(o.ot)===String(rec.ot)&&o.remark===rec.remark&&!!o.unl===!!rec.unl&&!!o.late===!!rec.late&&!!o.sf===!!rec.sf&&!!o.ap===!!rec.ap&&(o.by||'')===(rec.by||''))return;rec.id=o.id||rec.id;if(o._sid)rec._sid=o._sid;a[i]=rec}else a.push(rec);
 }
 function save(){try{persist('att');return true}catch(e){toast('⚠ Save nahi hua');return false}}
 function toast(m){var t=$('#empxToast');if(!t){t=document.createElement('div');t.id='empxToast';document.body.appendChild(t)}t.textContent=m;t.className='on';clearTimeout(toast.t);toast.t=setTimeout(function(){t.className=''},2200)}
@@ -21368,14 +21368,19 @@ function isAdmin(){var s=sess();return !!(s&&s.role==='Admin')}
 function emps(){try{return empAllRows().filter(function(r){return /maint/i.test(String(r.dept||''))&&!r.noAtt})}catch(e){return []}}   // attendance: Maintenance employees (noAtt wale nahi)
 function filt(rows,dept,q){q=String(q||'').toLowerCase();return rows.filter(function(r){if(dept&&r.dept!==dept)return false;return !q||[r.disp,r.name,r.dept,r.desig].join(' ').toLowerCase().indexOf(q)>=0})}
 function rec(d,n){return DB[d]&&DB[d][n]||null}
-function eff(d,n){var r=rec(d,n);if(r&&r.s)return r.s;return isSun(d)?'WO':''}
-function isLocked(d,n){var r=rec(d,n);return !!(r&&r.s&&!r.u)}
+function eff(d,n){var r=rec(d,n);if(r&&r.s&&!(r.sf&&!r.ap))return r.s;return isSun(d)?'WO':''}
+/* v221 LOCK RULE: entry Supervisor ke liye LOCK_DAYS din tak (aaj + kal) editable; uske baad auto-lock. Admin hamesha badal sakta hai. Self-mark approval se pehle lock nahi. */
+var LOCK_DAYS=1,sel={};
+function ageDays(d){var t=pd(ymd(new Date()));return Math.round((t-pd(d))/86400000)}
+function isLocked(d,n){var r=rec(d,n);if(!r||!r.s||r.u)return false;if(r.sf&&!r.ap)return false;return ageDays(d)>LOCK_DAYS}
+function nowHM(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function myRow(){var s=sess();if(!s||!s.u)return null;var u=String(s.u).toLowerCase(),a=emps();for(var i=0;i<a.length;i++){if(String(a[i].name).toLowerCase()===u||String(a[i].ukey||'').toLowerCase()===u)return a[i]}return null}
 function setRec(d,n,patch){if(!canEdit()){toast('Sirf Admin / Supervisor attendance bhar sakte hain');return false}
- if(!isAdmin()&&isLocked(d,n)){toast('🔒 Attendance lock hai — sirf Admin badal sakta hai ya allow kare');return false}
+ if(!isAdmin()&&isLocked(d,n)){toast('🔒 '+LOCK_DAYS+' din se purani attendance auto-lock hai — sirf Admin badal sakta hai');return false}
  if(d>ymd(new Date())){toast('Aage ki date ki attendance nahi bhar sakte');return false}
- var day=DB[d]||(DB[d]={}),r=day[n]||(day[n]={});Object.keys(patch).forEach(function(k){r[k]=patch[k]});
+ var day=DB[d]||(DB[d]={}),r=day[n]||(day[n]={});Object.keys(patch).forEach(function(k){r[k]=patch[k]});var se0=sess();if(se0)r.by=se0.u;if(r.sf&&!r.ap)r.ap=1;if(!r.s){r.sf=0;r.ap=0}
  upsert(d,n,r);
- if(!r.s&&!r.sh&&!r.i&&!r.o&&!r.ot&&!r.r){delete day[n];if(!Object.keys(day).length)delete DB[d]}
+ if(!r.s&&!r.sh&&!r.i&&!r.o&&!r.ot&&!r.r&&!r.lt){delete day[n];if(!Object.keys(day).length)delete DB[d]}
  var ok=save();updSteps();return ok}
 function hrs(r){if(!r||!r.i||!r.o)return '';var a=r.i.split(':'),b=r.o.split(':'),m=(+b[0]*60+ +b[1])-(+a[0]*60+ +a[1]);if(m<0)m+=1440;return (Math.round(m/6)/10)+'h'}
 function deptList(rows){var o=[];rows.forEach(function(r){if(r.dept&&o.indexOf(r.dept)<0)o.push(r.dept)});return o}
@@ -21464,6 +21469,18 @@ html body main.wrap #empList table.em td.nm{background:var(--cd)!important;color
 #empxToast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0b2545;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700;z-index:100020;opacity:0;pointer-events:none;transition:opacity .2s}#empxToast.on{opacity:1}
 @media(max-width:640px){#empList .er{grid-template-columns:1fr auto}#empList .es{grid-column:1/-1;order:3}#empList .etabs>button.xs .lb{font-size:11px}}
 @media print{#empxToast{display:none}}
+#empSelf:empty{display:none}
+#empSelf .mine{background:var(--cd);border:1px solid var(--bd);border-left:5px solid #188038;border-radius:14px;padding:10px 12px;margin:10px 0;color:var(--tx)}
+#empSelf .mh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+#empSelf .mh span{color:var(--mu);font-size:12px;font-weight:600}
+#empSelf .ms{margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#empSelf .pdg{font-size:12px;font-weight:800;color:#c2410c}
+#empSelf .okk{font-size:12px;font-weight:800;color:#188038}
+#empSelf .mb{display:flex;gap:8px;flex-wrap:wrap}
+html body main.wrap #empList #empSelf .mb>button{flex:1 1 130px!important;width:auto!important;min-height:44px!important;border:0!important;border-radius:10px!important;color:#fff!important;font-weight:800!important;font-size:14px!important;padding:8px 12px!important;margin:0!important}
+#empSelf .mn{font-size:12px;color:var(--mu);margin-top:8px}
+#empList .er .en>input.bk{width:20px;height:20px;flex:0 0 auto;margin:0 2px 0 0}
+#empList .ebar.bulk{background:var(--cd2);border:1px dashed var(--bd);border-radius:12px;padding:8px}
 `;
 (function(){var s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s)})();
 
@@ -21473,7 +21490,7 @@ function buildShell(){
  pn.setAttribute('data-empx','1');
  pn.innerHTML='<div class="card"><div class="head">Milestone Gears Ltd. UNIT-7</div><div class="head2">MAINTENANCE EMPLOYEES & ATTENDANCE — UNIT VII</div>'+
  '<div class="etabs">'+step('list','1','👥 Employees','empS1','#0148b1','#7fb0ff')+step('day','2','📅 Daily Attendance','empS2','#188038','#6fdc8c')+step('month','3','📊 Monthly Report','empS3','#7b1fa2','#d79bff')+'</div>'+
- '<div id="empPaneList"><div class="xbar" id="empBar"></div><div class="xcap" id="empCap"></div><div class="ecards" id="empCards"></div>'+
+ '<div id="empPaneList"><div id="empSelf"></div><div class="xbar" id="empBar"></div><div class="xcap" id="empCap"></div><div class="ecards" id="empCards"></div>'+
  '<div class="xtool"><input id="emp_search" placeholder="🔍 Naam / code / designation..." oninput="empRenderList()"><select id="emp_dept" onchange="empRenderList()"><option value="">All Departments</option></select>'+
  '<div class="xview"><button type="button" data-act="lv" data-v="cards">Cards</button><button type="button" data-act="lv" data-v="table">Table</button></div><button type="button" class="g" onclick="empPrintList()">🖨️ Print</button></div>'+
  '<div id="empCardList"></div><div class="mw" id="empTblWrap" style="display:none"><table class="emt"><thead><tr><th>Sr.</th><th>Name</th><th>Emp. Code</th><th>Department</th><th>Designation</th><th>Aaj ki Attendance</th></tr></thead><tbody id="empListBody"></tbody></table></div></div>'+
@@ -21488,7 +21505,7 @@ function step(v,n,lb,id,c,cl){return '<button type="button" class="xs" data-act=
 function tile(v,l,c,cl){return '<div class="ec" style="--c:'+c+';--cl:'+cl+'"><b>'+v+'</b><span>'+l+'</span></div>'}
 function updSteps(){try{var all=emps(),t=ymd(new Date()),c=cnt(all,t),e1=$('#empS1'),e2=$('#empS2'),e3=$('#empS3');
  if(e1)e1.textContent=all.length;if(e2)e2.textContent=(all.length-c.N)+'/'+all.length;if(e3)e3.textContent=mlabel().slice(0,3)}catch(e){}}
-function cnt(rows,d){var c={P:0,A:0,L:0,H:0,WO:0,HO:0,N:0};rows.forEach(function(r){var s=eff(d,r.name);if(s)c[s]++;else c.N++});return c}
+function cnt(rows,d){var c={P:0,A:0,L:0,H:0,WO:0,HO:0,CO:0,OD:0,N:0};rows.forEach(function(r){var s=eff(d,r.name);if(s)c[s]++;else c.N++});return c}
 
 /* ---------- 1) Employees ---------- */
 function renderList(){
@@ -21507,8 +21524,8 @@ function renderList(){
  body.innerHTML=rows.map(function(r,i){
   return '<tr><td>'+(i+1)+'</td><td class="l"><b>'+E(r.disp||r.name)+'</b></td><td>'+E(r.code||'—')+'</td><td>'+E(r.dept)+'</td><td>'+E(r.desig)+'</td><td>'+(r.noAtt?'<span style="color:#94a3b8">— (attendance nahi)</span>':chip(eff(today,r.name)))+'</td></tr>'}).join('')||'<tr><td colspan="6">Koi employee nahi mila.</td></tr>';
  var c=cnt(all,today),tot=all.length||1,bar=document.getElementById('empBar'),cap=document.getElementById('empCap'),cd=document.getElementById('empCards');
- if(bar)bar.innerHTML=[['P',c.P],['H',c.H],['L',c.L],['A',c.A],['WO',c.WO],['HO',c.HO]].map(function(x){return x[1]?'<i style="width:'+(x[1]*100/tot)+'%;background:'+ST[x[0]].c+'" title="'+ST[x[0]].l+' '+x[1]+'"></i>':''}).join('');
- if(cap)cap.textContent='Aaj '+fmt(today)+' ('+dayName(today)+') — '+all.length+' employees mein se '+(all.length-c.N)+' ki attendance mark hai'+(ce?'. Neeche card se seedha P / A / L / ½ dabao.':'.');
+ if(bar)bar.innerHTML=[['P',c.P],['OD',c.OD],['H',c.H],['L',c.L],['A',c.A],['CO',c.CO],['WO',c.WO],['HO',c.HO]].map(function(x){return x[1]?'<i style="width:'+(x[1]*100/tot)+'%;background:'+ST[x[0]].c+'" title="'+ST[x[0]].l+' '+x[1]+'"></i>':''}).join('');
+ var pnd=all.filter(function(r){var x=rec(today,r.name);return !!(x&&x.sf&&!x.ap&&x.s)}).length;var sfe=document.getElementById('empSelf');if(sfe)sfe.innerHTML=selfHTML();if(cap)cap.textContent=(ce&&pnd?'⏳ '+pnd+' self-attendance approval baaki (Daily Attendance me jao). ':'')+'Aaj '+fmt(today)+' ('+dayName(today)+') — '+all.length+' employees mein se '+(all.length-c.N)+' ki attendance mark hai'+(ce?'. Neeche card se seedha P / A / L / ½ dabao.':'.');
  if(cd)cd.innerHTML=tile(rows.length,'Employees','#0148b1','#7fb0ff')+tile(c.P,'Present','#188038','#6fdc8c')+tile(c.H,'Half Day','#7b1fa2','#d79bff')+tile(c.A,'Absent','#d93025','#ff9a93')+tile(c.L,'Leave','#e8710a','#ffb86b')+tile(c.N,'Mark nahi hua','#64748b','#b6c4d4');
  updSteps();
 }
@@ -21517,22 +21534,22 @@ function renderList(){
 function renderDay(){
  var p=document.getElementById('empPaneDay');if(!p)return;
  var keepD=($('#attDept',p)||{}).value||'',keepQ=($('#attQ',p)||{}).value||'';
- var all=emps(),rows=filt(all,keepD,keepQ),fut=curDate>ymd(new Date()),ce=canEdit()&&!fut,c=cnt(rows,curDate);
+ var all=emps(),rows=filt(all,keepD,keepQ),fut=curDate>ymd(new Date()),ce=canEdit()&&!fut,c=cnt(rows,curDate),pc=rows.filter(function(r){var x=rec(curDate,r.name);return !!(x&&x.sf&&!x.ap&&x.s)}).length;
  var h='<div class="ebar"><button type="button" class="g" data-act="dprev">◀</button><div class="edate">'+fmt(curDate)+' ('+dayName(curDate)+')</div><button type="button" class="g" data-act="dnext">▶</button><input type="date" id="attDate" max="'+ymd(new Date())+'" value="'+curDate+'"><button type="button" class="g" data-act="dtoday">Aaj</button></div>'+
- '<div class="ebar">'+deptSel('attDept',all,keepD)+'<input id="attQ" placeholder="Naam search..." value="'+E(keepQ)+'">'+(ce?'<button type="button" class="ok" data-act="allp">✅ Sab Present (jo mark nahi)</button>':'')+(canEdit()?'<button type="button" data-act="leave">🏖 Multi-day Leave</button><button type="button" data-act="holi">🎉 Holiday</button>':'')+'<button type="button" class="g" data-act="pday">🖨 Print</button><button type="button" class="g" data-act="backup">⬇ Backup</button>'+(isAdmin()?'<button type="button" class="g" data-act="restore">⬆ Restore</button><input type="file" id="attFile" accept=".json" style="display:none">':'')+(isAdmin()&&futRecs().length?'<button type="button" class="ok" style="background:#d93025!important" data-act="cleanfut">🧹 Aage ki entries hatao ('+futRecs().length+')</button>':'')+'</div>'+
- '<div class="ecards">'+tile(c.P,'Present','#188038','#6fdc8c')+tile(c.H,'Half Day','#7b1fa2','#d79bff')+tile(c.A,'Absent','#d93025','#ff9a93')+tile(c.L,'Leave','#e8710a','#ffb86b')+tile(c.WO+c.HO,'Week Off / Holiday','#00838f','#6fd6e0')+tile(c.N,'Mark nahi hua','#64748b','#b6c4d4')+'</div>'+
+ '<div class="ebar">'+deptSel('attDept',all,keepD)+'<input id="attQ" placeholder="Naam search..." value="'+E(keepQ)+'">'+(ce?'<button type="button" class="ok" data-act="allp">✅ Sab Present (jo mark nahi)</button><button type="button" class="g" data-act="copyprev">📋 Pichhle din ki copy</button>':'')+(canEdit()&&pc?'<button type="button" class="ok" style="background:#e8710a!important" data-act="apprall">✔ Self-marks Approve ('+pc+')</button>':'')+(canEdit()?'<button type="button" data-act="leave">🏖 Multi-day Leave</button><button type="button" data-act="holi">🎉 Holiday</button>':'')+'<button type="button" class="g" data-act="pday">🖨 Print</button><button type="button" class="g" data-act="backup">⬇ Backup</button>'+(isAdmin()?'<button type="button" class="g" data-act="restore">⬆ Restore</button><input type="file" id="attFile" accept=".json" style="display:none">':'')+(isAdmin()&&futRecs().length?'<button type="button" class="ok" style="background:#d93025!important" data-act="cleanfut">🧹 Aage ki entries hatao ('+futRecs().length+')</button>':'')+'</div>'+
+ (ce?bulkBar():'')+'<div class="ecards">'+tile(c.P,'Present','#188038','#6fdc8c')+tile(c.H,'Half Day','#7b1fa2','#d79bff')+tile(c.A,'Absent','#d93025','#ff9a93')+tile(c.L,'Leave','#e8710a','#ffb86b')+tile(c.OD,'On Duty','#0d9488','#5eead4')+tile(c.WO+c.HO+c.CO,'WO / HO / Comp-Off','#00838f','#6fd6e0')+tile(c.N,'Mark nahi hua','#64748b','#b6c4d4')+'</div>'+
  (fut?'<div class="enote">⛔ Aage ki date ki attendance nahi bhari ja sakti.</div>':ce?'':'<div class="enote">👁 Sirf dekhne ke liye — attendance Admin / Supervisor bharte hain.</div>')+
  (isSun(curDate)?'<div class="enote">Sunday — by default Week Off. Kisi ne kaam kiya ho to P dabao.</div>':'');
- h+=rows.map(function(r){var rc=rec(curDate,r.name)||{},s=eff(curDate,r.name),o=!!open[r.name]||!!(rc.i||rc.o||rc.ot||rc.r||(rc.sh&&rc.sh!=='General'));
+ h+=rows.map(function(r){var rc=rec(curDate,r.name)||{},s=eff(curDate,r.name),o=!!open[r.name]||!!(rc.i||rc.o||rc.ot||rc.r||rc.lt||(rc.sh&&rc.sh!=='General'));
   var n=E(r.name),dn=E(r.disp||r.name);
   var lk=!isAdmin()&&isLocked(curDate,r.name),cr=ce&&!lk,
-   lockRow=(rc.s&&ce)?(isAdmin()?'<div class="lk"><button type="button" class="ul" data-act="unl" data-n="'+n+'">'+(rc.u?'🔒 Wapas lock karo':'🔓 Supervisor ko badalne do')+'</button>'+(rc.u?'<span>Allowed — Supervisor badal sakta hai</span>':'<span>Locked</span>')+'</div>':'<div class="lk"><span>'+(lk?'🔒 Lock hai — sirf Admin badal sakta hai / allow kare':'🔓 Admin ne badalne ki ijazat di hai')+'</span></div>'):'';
-  return '<div class="er'+(o?' open':'')+'" data-n="'+n+'"><div class="en">'+av(r.disp||r.name)+'<span><b>'+dn+'</b><small>'+E([r.desig,r.dept].filter(Boolean).join(' • '))+(hrs(rc)?' • '+hrs(rc):'')+'</small></span></div>'+
+   lockRow=(rc.sf&&!rc.ap&&rc.s)?('<div class="lk"><span>⏳ Employee ne khud mark kiya ('+E(rc.by||'')+') — approval baaki</span>'+(ce?'<button type="button" class="ul" data-act="appr" data-n="'+n+'">✔ Approve</button>':'')+'</div>'):(rc.s&&ce)?(isAdmin()?'<div class="lk"><button type="button" class="ul" data-act="unl" data-n="'+n+'">'+(rc.u?'🔒 Wapas lock karo':'🔓 Supervisor ko badalne do')+'</button>'+(rc.u?'<span>Allowed — Supervisor badal sakta hai</span>':'<span>'+(isLocked(curDate,n)?'Locked':'Edit window me hai ('+LOCK_DAYS+' din)')+'</span>')+'</div>':'<div class="lk"><span>'+(lk?'🔒 Auto-lock ('+LOCK_DAYS+' din se purani) — sirf Admin badal sakta hai / allow kare':(rc.u?'🔓 Admin ne badalne ki ijazat di hai':'✏ '+LOCK_DAYS+' din tak badal sakte ho, phir auto-lock'))+'</span></div>'):'';
+  return '<div class="er'+(o?' open':'')+'" data-n="'+n+'"><div class="en">'+(ce?'<input type="checkbox" class="bk" data-act="sel" data-n="'+n+'"'+(sel[r.name]?' checked':'')+'>':'')+av(r.disp||r.name)+'<span><b>'+dn+(rc.lt?' ⏰':'')+'</b><small>'+E([r.desig,r.dept].filter(Boolean).join(' • '))+(hrs(rc)?' • '+hrs(rc):'')+'</small></span></div>'+
   '<div class="es">'+ORDER.map(function(k){var on=(rc.s===k)||(!rc.s&&s===k);return '<button type="button" class="sb'+(on?' on':'')+'" data-act="st" data-n="'+n+'" data-s="'+k+'" title="'+ST[k].l+'"'+(on?' style="background:'+ST[k].c+'"':'')+(cr?'':' disabled')+'>'+ST[k].s+'</button>'}).join('')+'</div>'+
   '<button type="button" class="ex" data-act="ex" data-n="'+n+'" title="Shift / time / OT / remark">⋯</button>'+
   '<div class="ed"><div><label>Shift</label><select data-f="sh" data-n="'+n+'"'+(cr?'':' disabled')+'>'+SHIFTS.map(function(x){return '<option'+((rc.sh||'General')===x?' selected':'')+'>'+x+'</option>'}).join('')+'</select></div>'+
   '<div><label>In</label><input type="time" data-f="i" data-n="'+n+'" value="'+E(rc.i||'')+'"'+(cr?'':' disabled')+'></div><div><label>Out</label><input type="time" data-f="o" data-n="'+n+'" value="'+E(rc.o||'')+'"'+(cr?'':' disabled')+'></div>'+
-  '<div><label>OT (hrs)</label><input type="number" min="0" step="0.5" style="width:70px" data-f="ot" data-n="'+n+'" value="'+E(rc.ot||'')+'"'+(cr?'':' disabled')+'></div><div class="rm"><label>Remark</label><input data-f="r" data-n="'+n+'" value="'+E(rc.r||'')+'" placeholder="jaise: CL, medical, late..."'+(cr?'':' disabled')+'></div></div>'+lockRow+'</div>'}).join('')||'<div class="enote">Koi employee nahi mila.</div>';
+  '<div><label>OT (hrs)</label><input type="number" min="0" step="0.5" style="width:70px" data-f="ot" data-n="'+n+'" value="'+E(rc.ot||'')+'"'+(cr?'':' disabled')+'></div><div><label>Late</label><input type="checkbox" style="width:22px;height:22px" data-f="lt" data-n="'+n+'"'+(rc.lt?' checked':'')+(cr?'':' disabled')+'></div><div class="rm"><label>Remark</label><input data-f="r" data-n="'+n+'" value="'+E(rc.r||'')+'" placeholder="jaise: CL, medical, late..."'+(cr?'':' disabled')+'></div></div>'+lockRow+'</div>'}).join('')||'<div class="enote">Koi employee nahi mila.</div>';
  h+='<div class="legend">'+ORDER.map(function(k){return '<span class="chip" style="background:'+ST[k].bg+';color:'+ST[k].c+'">'+ST[k].s+' = '+ST[k].l+'</span>'}).join('')+'</div>';
  var sc=window.scrollY;p.innerHTML=h;window.scrollTo(0,sc);
 }
@@ -21540,41 +21557,42 @@ function dayRowsForPrint(){var p=document.getElementById('empPaneDay'),rows=filt
 function printDay(){
  var rows=dayRowsForPrint(),c=cnt(rows,curDate);
  var b=rows.map(function(r,i){var rc=rec(curDate,r.name)||{},s=eff(curDate,r.name);return '<tr><td>'+(i+1)+'</td><td style="text-align:left">'+E(r.disp||r.name)+'</td><td>'+E(r.dept)+'</td><td>'+E(r.desig)+'</td><td>'+(s?ST[s].l:'—')+'</td><td>'+E(rc.sh||'')+'</td><td>'+E(rc.i||'')+'</td><td>'+E(rc.o||'')+'</td><td>'+hrs(rc)+'</td><td>'+E(rc.ot||'')+'</td><td style="text-align:left">'+E(rc.r||'')+'</td></tr>'}).join('');
- utilityPrintWindow('DAILY ATTENDANCE - '+fmt(curDate),'<div class="title">Milestone Gears Ltd. UNIT-7 — DAILY ATTENDANCE: '+fmt(curDate)+' ('+dayName(curDate)+')</div><div style="margin:4px 0 8px">Present '+c.P+' | Half Day '+c.H+' | Absent '+c.A+' | Leave '+c.L+' | Week Off/Holiday '+(c.WO+c.HO)+' | Not marked '+c.N+'</div><table><thead><tr><th>Sr.</th><th>Name</th><th>Department</th><th>Designation</th><th>Status</th><th>Shift</th><th>In</th><th>Out</th><th>Hrs</th><th>OT</th><th>Remark</th></tr></thead><tbody>'+b+'</tbody></table><div style="margin-top:30px;display:flex;justify-content:space-between"><span>Prepared By: ____________</span><span>Verified By: ____________</span></div>');
+ utilityPrintWindow('DAILY ATTENDANCE - '+fmt(curDate),'<div class="title">Milestone Gears Ltd. UNIT-7 — DAILY ATTENDANCE: '+fmt(curDate)+' ('+dayName(curDate)+')</div><div style="margin:4px 0 8px">Present '+c.P+' | Half Day '+c.H+' | Absent '+c.A+' | Leave '+c.L+' | Week Off/Holiday '+(c.WO+c.HO+c.CO)+' | Not marked '+c.N+'</div><table><thead><tr><th>Sr.</th><th>Name</th><th>Department</th><th>Designation</th><th>Status</th><th>Shift</th><th>In</th><th>Out</th><th>Hrs</th><th>OT</th><th>Remark</th></tr></thead><tbody>'+b+'</tbody></table><div style="margin-top:30px;display:flex;justify-content:space-between"><span>Prepared By: ____________</span><span>Verified By: ____________</span></div>');
 }
 
 /* ---------- 3) Monthly ---------- */
 function monthDays(m){var a=m.split('-'),n=new Date(+a[0],+a[1],0).getDate(),o=[];for(var i=1;i<=n;i++)o.push(m+'-'+(i<10?'0':'')+i);return o}
-function totals(name,days){var t={P:0,A:0,L:0,H:0,WO:0,HO:0,ot:0};days.forEach(function(d){var s=eff(d,name);if(s)t[s]++;var r=rec(d,name);if(r&&r.ot)t.ot+=Number(r.ot)||0});t.work=t.P+t.H*0.5;return t}
+function totals(name,days){var t={P:0,A:0,L:0,H:0,WO:0,HO:0,CO:0,OD:0,late:0,ot:0};days.forEach(function(d){var s=eff(d,name);if(s)t[s]++;var r=rec(d,name);if(r&&r.ot)t.ot+=Number(r.ot)||0;if(r&&r.lt&&s)t.late++});t.work=t.P+t.H*0.5+t.OD;return t}
 function renderMonth(){
  var p=document.getElementById('empPaneMonth');if(!p)return;
  var keepD=($('#attMDept',p)||{}).value||'',keepQ=($('#attMQ',p)||{}).value||'';
  var all=emps(),rows=filt(all,keepD,keepQ),days=monthDays(curMonth),ce=canEdit();
  var h='<div class="ebar"><button type="button" class="g" data-act="mprev">◀</button><input type="month" id="attMonth" value="'+curMonth+'"><button type="button" class="g" data-act="mnext">▶</button>'+deptSel('attMDept',all,keepD)+'<input id="attMQ" placeholder="Naam search..." value="'+E(keepQ)+'"><button type="button" class="g" data-act="pmonth">🖨 Print</button><button type="button" data-act="csv">⬇ Excel (CSV)</button>'+(canEdit()?'<button type="button" data-act="leave">🏖 Multi-day Leave</button><button type="button" data-act="holi">🎉 Holiday</button>':'')+'</div>'+
  '<div class="enote">'+(ce?'Kisi bhi din ke box par tap karo: P → A → L → ½ → WO → HO → khali. ':'')+'Sunday by default Week Off hai (halka rang).</div>';
- h+=monthTiles(rows,days)+'<div class="mw"><table class="em"><thead><tr><th class="nm">Employee</th>'+days.map(function(d){return '<th class="'+(isSun(d)?'sun':'')+'">'+(+d.slice(8))+'<br><small>'+dayName(d).slice(0,2)+'</small></th>'}).join('')+'<th '+ths('P')+'>P</th><th '+ths('H')+'>½</th><th '+ths('A')+'>A</th><th '+ths('L')+'>L</th><th '+ths('HO')+'>WO/HO</th><th style="background:#0b2545!important;color:#fff!important">Working<br>Days</th><th style="background:#e8710a!important;color:#fff!important">OT</th></tr></thead><tbody>';
+ h+=monthTiles(rows,days)+'<div class="mw"><table class="em"><thead><tr><th class="nm">Employee</th>'+days.map(function(d){return '<th class="'+(isSun(d)?'sun':'')+'">'+(+d.slice(8))+'<br><small>'+dayName(d).slice(0,2)+'</small></th>'}).join('')+'<th '+ths('P')+'>P</th><th '+ths('H')+'>½</th><th '+ths('A')+'>A</th><th '+ths('L')+'>L</th><th '+ths('OD')+'>OD</th><th '+ths('HO')+'>WO/HO/CO</th><th style="background:#0b2545!important;color:#fff!important">Working<br>Days</th><th style="background:#e8710a!important;color:#fff!important">OT</th><th style="background:#dc2626!important;color:#fff!important">Late</th></tr></thead><tbody>';
  rows.forEach(function(r){var t=totals(r.name,days);
   h+='<tr><td class="nm">'+E(r.disp||r.name)+'</td>'+days.map(function(d){var s=eff(d,r.name),x=s?ST[s]:null;return '<td class="mc'+(isSun(d)?' sun':'')+(d>ymd(new Date())?' fut':'')+'" data-act="cell" data-n="'+E(r.name)+'" data-d="'+d+'"'+(x?' style="background:'+x.c+'!important;color:#fff!important"':'')+'>'+(x?x.s:'')+'</td>'}).join('')+
-  '<td class="tt" '+tcs('P')+'>'+t.P+'</td><td class="tt" '+tcs('H')+'>'+t.H+'</td><td class="tt" '+tcs('A')+'>'+t.A+'</td><td class="tt" '+tcs('L')+'>'+t.L+'</td><td class="tt" '+tcs('HO')+'>'+(t.WO+t.HO)+'</td><td class="tt" style="background:#123c62!important;color:#fff!important"><b>'+t.work+'</b></td><td class="tt" style="background:#ffedd5!important;color:#c2410c!important">'+(t.ot||'')+'</td></tr>'});
+  totCells(t)+'</tr>'});
  h+='</tbody></table></div><div class="legend">'+ORDER.map(function(k){return '<span class="chip" style="background:'+ST[k].bg+';color:'+ST[k].c+'">'+ST[k].s+' = '+ST[k].l+'</span>'}).join('')+'</div>';
  var sc=window.scrollY;p.innerHTML=h;window.scrollTo(0,sc);
 }
+function totCells(t){return '<td class="tt" '+tcs('P')+'>'+t.P+'</td><td class="tt" '+tcs('H')+'>'+t.H+'</td><td class="tt" '+tcs('A')+'>'+t.A+'</td><td class="tt" '+tcs('L')+'>'+t.L+'</td><td class="tt" '+tcs('OD')+'>'+(t.OD||'')+'</td><td class="tt" '+tcs('HO')+'>'+(t.WO+t.HO+t.CO+t.CO)+'</td><td class="tt" style="background:#123c62!important;color:#fff!important"><b>'+t.work+'</b></td><td class="tt" style="background:#ffedd5!important;color:#c2410c!important">'+(t.ot||'')+'</td><td class="tt" style="background:#fee2e2!important;color:#b91c1c!important">'+(t.late||'')+'</td>'}
 function tcs(k){return 'style="background:'+ST[k].bg+'!important;color:'+ST[k].c+'!important"'}
 function ths(k){return 'style="background:'+ST[k].c+'!important;color:#fff!important"'}
-function monthTiles(rows,days){var t={P:0,H:0,A:0,L:0,W:0,ot:0};rows.forEach(function(r){var x=totals(r.name,days);t.P+=x.P;t.H+=x.H;t.A+=x.A;t.L+=x.L;t.W+=x.WO+x.HO;t.ot+=x.ot});
- return '<div class="ecards">'+tile(t.P,'Present din','#188038','#6fdc8c')+tile(t.H,'Half Day','#7b1fa2','#d79bff')+tile(t.A,'Absent din','#d93025','#ff9a93')+tile(t.L,'Leave din','#e8710a','#ffb86b')+tile(t.W,'Week Off / Holiday','#00838f','#6fd6e0')+tile(t.ot,'OT hrs','#0148b1','#7fb0ff')+'</div>'}
+function monthTiles(rows,days){var t={P:0,H:0,A:0,L:0,W:0,OD:0,late:0,ot:0};rows.forEach(function(r){var x=totals(r.name,days);t.OD+=x.OD;t.late+=x.late;t.P+=x.P;t.H+=x.H;t.A+=x.A;t.L+=x.L;t.W+=x.WO+x.HO+x.CO;t.ot+=x.ot});
+ return '<div class="ecards">'+tile(t.P,'Present din','#188038','#6fdc8c')+tile(t.H,'Half Day','#7b1fa2','#d79bff')+tile(t.A,'Absent din','#d93025','#ff9a93')+tile(t.L,'Leave din','#e8710a','#ffb86b')+tile(t.OD,'On Duty','#0d9488','#5eead4')+tile(t.W,'WO / HO / Comp-Off','#00838f','#6fd6e0')+tile(t.late,'Late','#d93025','#ff9a93')+tile(t.ot,'OT hrs','#0148b1','#7fb0ff')+'</div>'}
 function monthRows(){var p=document.getElementById('empPaneMonth');return filt(emps(),($('#attMDept',p)||{}).value||'',($('#attMQ',p)||{}).value||'')}
 function mlabel(){var a=curMonth.split('-');return ['January','February','March','April','May','June','July','August','September','October','November','December'][+a[1]-1]+' '+a[0]}
 function printMonth(){
  var rows=monthRows(),days=monthDays(curMonth);
- var b=rows.map(function(r,i){var t=totals(r.name,days);return '<tr><td>'+(i+1)+'</td><td style="text-align:left">'+E(r.disp||r.name)+'</td>'+days.map(function(d){var s=eff(d,r.name);return '<td>'+(s?ST[s].s:'')+'</td>'}).join('')+'<td>'+t.P+'</td><td>'+t.H+'</td><td>'+t.A+'</td><td>'+t.L+'</td><td>'+(t.WO+t.HO)+'</td><td><b>'+t.work+'</b></td><td>'+(t.ot||'')+'</td></tr>'}).join('');
- utilityPrintWindow('MONTHLY ATTENDANCE - '+mlabel(),'<div class="title">Milestone Gears Ltd. UNIT-7 — MONTHLY ATTENDANCE: '+mlabel()+'</div><table style="font-size:8px"><thead><tr><th>Sr.</th><th>Name</th>'+days.map(function(d){return '<th>'+(+d.slice(8))+'</th>'}).join('')+'<th>P</th><th>½</th><th>A</th><th>L</th><th>WO/HO</th><th>Work Days</th><th>OT</th></tr></thead><tbody>'+b+'</tbody></table><div style="margin-top:6px">P=Present, ½=Half Day, A=Absent, L=Leave, WO=Week Off, HO=Holiday</div><div style="margin-top:30px;display:flex;justify-content:space-between"><span>Prepared By: ____________</span><span>Verified By: ____________</span></div>');
+ var b=rows.map(function(r,i){var t=totals(r.name,days);return '<tr><td>'+(i+1)+'</td><td style="text-align:left">'+E(r.disp||r.name)+'</td>'+days.map(function(d){var s=eff(d,r.name);return '<td>'+(s?ST[s].s:'')+'</td>'}).join('')+'<td>'+t.P+'</td><td>'+t.H+'</td><td>'+t.A+'</td><td>'+t.L+'</td><td>'+(t.OD||'')+'</td><td>'+(t.WO+t.HO+t.CO)+'</td><td><b>'+t.work+'</b></td><td>'+(t.ot||'')+'</td><td>'+(t.late||'')+'</td></tr>'}).join('');
+ utilityPrintWindow('MONTHLY ATTENDANCE - '+mlabel(),'<div class="title">Milestone Gears Ltd. UNIT-7 — MONTHLY ATTENDANCE: '+mlabel()+'</div><table style="font-size:8px"><thead><tr><th>Sr.</th><th>Name</th>'+days.map(function(d){return '<th>'+(+d.slice(8))+'</th>'}).join('')+'<th>P</th><th>½</th><th>A</th><th>L</th><th>OD</th><th>WO/HO/CO</th><th>Work Days</th><th>OT</th><th>Late</th></tr></thead><tbody>'+b+'</tbody></table><div style="margin-top:6px">P=Present, ½=Half Day, A=Absent, L=Leave, WO=Week Off, HO=Holiday</div><div style="margin-top:30px;display:flex;justify-content:space-between"><span>Prepared By: ____________</span><span>Verified By: ____________</span></div>');
 }
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 function csvCell(v){v=String(v==null?'':v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function csvMonth(){
- var rows=monthRows(),days=monthDays(curMonth),out=[['Sr','Employee','Department','Designation'].concat(days.map(function(d){return +d.slice(8)}),['Present','Half Day','Absent','Leave','WeekOff/Holiday','Working Days','OT hrs'])];
- rows.forEach(function(r,i){var t=totals(r.name,days);out.push([i+1,r.disp||r.name,r.dept,r.desig].concat(days.map(function(d){var s=eff(d,r.name);return s||''}),[t.P,t.H,t.A,t.L,t.WO+t.HO,t.work,t.ot||0]))});
+ var rows=monthRows(),days=monthDays(curMonth),out=[['Sr','Employee','Department','Designation'].concat(days.map(function(d){return +d.slice(8)}),['Present','Half Day','Absent','Leave','On Duty','WeekOff/Holiday/CompOff','Working Days','OT hrs','Late'])];
+ rows.forEach(function(r,i){var t=totals(r.name,days);out.push([i+1,r.disp||r.name,r.dept,r.desig].concat(days.map(function(d){var s=eff(d,r.name);return s||''}),[t.P,t.H,t.A,t.L,t.OD,t.WO+t.HO+t.CO,t.work,t.ot||0,t.late||0]))});
  dl('HTP_Attendance_'+curMonth+'.csv','﻿'+out.map(function(r){return r.map(csvCell).join(',')}).join('\r\n'),'text/csv;charset=utf-8;');
 }
 function doBackup(){dl('HTP_Attendance_backup_'+ymd(new Date())+'.json',JSON.stringify({v:1,att:DB}),'application/json')}
@@ -21586,7 +21604,7 @@ function setView(v){view=v;['list','day','month'].forEach(function(k){var e=docu
  [].forEach.call(document.querySelectorAll('#empList .etabs button'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===v)});refresh()}
 function lvDays(f,t){var o=[];if(!f||!t||t<f)return o;var d=pd(f),e=pd(t);while(d<=e&&o.length<=62){o.push(ymd(d));d.setDate(d.getDate()+1)}return o}
 function lvPlan(){var g=function(i){return document.getElementById(i)},n=g('lv_emp').value,days=lvDays(g('lv_from').value,g('lv_to').value),sk=g('lv_sun').checked,ow=g('lv_ow').checked,mark=[],skipS=0,keep=0;
- days.forEach(function(d){if(sk&&isSun(d)){skipS++;return}var r=rec(d,n);if(!isAdmin()&&r&&r.s&&!r.u){keep++;return}if(r&&r.s&&r.s!=='L'&&!ow){keep++;return}mark.push(d)});
+ days.forEach(function(d){if(sk&&isSun(d)){skipS++;return}var r=rec(d,n);if(!isAdmin()&&isLocked(d,n)){keep++;return}if(r&&r.s&&r.s!=='L'&&!ow){keep++;return}mark.push(d)});
  return {n:n,days:days,mark:mark,skipS:skipS,keep:keep}}
 function lvPreview(){var p=lvPlan(),el=document.getElementById('lv_sum'),f=document.getElementById('lv_from').value,t=document.getElementById('lv_to').value;if(!el)return;
  if(!f||!t||t<f){el.textContent='From / To date sahi chuno (To, From se pehle nahi ho sakti).';el.style.color='#d93025';return}
@@ -21617,14 +21635,14 @@ function openLeave(){
   var p=lvPlan();if(p.days.length>62)return alert('Ek baar me maximum 62 din.');
   if(!p.mark.length)return alert('In dino me Leave lagane layak koi din nahi bacha.');
   var rem=document.getElementById('lv_rem').value.trim();
-  p.mark.forEach(function(d){var day=DB[d]||(DB[d]={}),r=day[p.n]||(day[p.n]={});r.s='L';if(rem)r.r=rem;upsert(d,p.n,r)});
+  p.mark.forEach(function(d){var day=DB[d]||(DB[d]={}),r=day[p.n]||(day[p.n]={});r.s='L';if(r.sf&&!r.ap)r.ap=1;if(rem)r.r=rem;upsert(d,p.n,r)});
   if(!save())return;updSteps();
   try{audit('ATT_LEAVE','attendance',p.n+': Leave '+f+' to '+t+' ('+p.mark.length+' din)')}catch(e){}
   box.remove();toast(p.mark.length+' din ki Leave lag gayi');refresh()};
  lvPreview()}
 function hlPlan(){var g=function(i){return document.getElementById(i)},mode=g('hl_mode').value,days=lvDays(g('hl_from').value,g('hl_to').value),ow=g('hl_ow').checked,list=emps(),cells=0,keep=0,hit=0;
  days.forEach(function(d){list.forEach(function(r){var x=rec(d,r.name);
-  if(mode==='add'){if(!isAdmin()&&x&&x.s&&!x.u){keep++}else if(x&&x.s&&x.s!=='HO'&&!ow){keep++}else cells++}else{if(x&&x.s==='HO'&&(isAdmin()||x.u))cells++}})});
+  if(mode==='add'){if(!isAdmin()&&isLocked(d,r.name)){keep++}else if(x&&x.s&&x.s!=='HO'&&!ow){keep++}else cells++}else{if(x&&x.s==='HO'&&(isAdmin()||!isLocked(d,r.name)))cells++}})});
  return {mode:mode,days:days,list:list,cells:cells,keep:keep}}
 function hlPreview(){var el=document.getElementById('hl_sum'),f=document.getElementById('hl_from').value,t=document.getElementById('hl_to').value;if(!el)return;
  if(!f||!t||t<f){el.textContent='From / To date sahi chuno (To, From se pehle nahi ho sakti).';el.style.color='#d93025';return}
@@ -21657,8 +21675,8 @@ function openHoliday(){
   if(p.mode==='add'&&!nm&&!confirm('Holiday ka naam khali hai. Bina naam ke lagayein?'))return;
   var k=0;
   p.days.forEach(function(d){p.list.forEach(function(r){var x=rec(d,r.name),day=DB[d]||(DB[d]={}),rr=day[r.name]||(day[r.name]={});
-   if(p.mode==='add'){if(!isAdmin()&&x&&x.s&&!x.u)return;if(x&&x.s&&x.s!=='HO'&&!ow)return;rr.s='HO';if(nm)rr.r=nm;upsert(d,r.name,rr);k++}
-   else{if(!x||x.s!=='HO')return;if(!isAdmin()&&!x.u)return;rr.s='';if(nm&&rr.r===nm)rr.r='';upsert(d,r.name,rr);if(!rr.s&&!rr.sh&&!rr.i&&!rr.o&&!rr.ot&&!rr.r){delete day[r.name]}k++}})});
+   if(p.mode==='add'){if(!isAdmin()&&isLocked(d,r.name))return;if(x&&x.s&&x.s!=='HO'&&!ow)return;rr.s='HO';if(rr.sf&&!rr.ap)rr.ap=1;if(nm)rr.r=nm;upsert(d,r.name,rr);k++}
+   else{if(!x||x.s!=='HO')return;if(!isAdmin()&&isLocked(d,r.name))return;rr.s='';if(nm&&rr.r===nm)rr.r='';upsert(d,r.name,rr);if(!rr.s&&!rr.sh&&!rr.i&&!rr.o&&!rr.ot&&!rr.r){delete day[r.name]}k++}})});
   if(!save())return;updSteps();
   try{audit('ATT_HOLIDAY','attendance',(p.mode==='add'?'Holiday ':'Holiday removed ')+f+' to '+t+(nm?' ('+nm+')':'')+' - '+k+' entries')}catch(e){}
   box.remove();toast(k+' entries '+(p.mode==='add'?'me Holiday lag gayi':'se Holiday hat gayi'));refresh()};
@@ -21675,6 +21693,75 @@ function cleanFuture(){
  try{persist('att')}catch(e){return toast('⚠ Save nahi hua')}
  try{audit('ATT_CLEAN','attendance','Future-date attendance removed: '+k)}catch(e){}
  toast(k+' entries hat gayi');refresh()}
+
+/* ===== v221: self-mark, bulk marking, copy previous day, approvals ===== */
+function selfHTML(){
+ var me=myRow();if(!me||window.__auditorView)return '';
+ var td=ymd(new Date()),rc=rec(td,me.name)||{},pend=!!(rc.sf&&!rc.ap&&rc.s),canIn=!rc.s||pend,
+  b=function(k,l,c){return '<button type="button" data-act="self" data-k="'+k+'" style="background:'+c+'">'+l+'</button>'};
+ var st=rc.s?chip(rc.s)+(pend?' <span class="pdg">⏳ Approval baaki</span>':(rc.sf?' <span class="okk">✔ Approved</span>':'')):'<span class="chip" style="background:#f1f5f9;color:#94a3b8">Abhi mark nahi</span>';
+ var tm=(rc.i?'In '+E(rc.i):'')+(rc.o?' • Out '+E(rc.o):'');
+ return '<div class="mine"><div class="mh"><b>🙋 Meri Attendance</b><span>'+E(me.disp||me.name)+' • '+fmt(td)+'</span></div><div class="ms">'+st+(tm?' <small>'+tm+'</small>':'')+'</div><div class="mb">'+
+  (canIn?b('P','✅ Check-In (Present)','#188038')+b('OD','🛠 On Duty','#0d9488')+b('L','🏖 Leave','#d97706'):'')+
+  ((rc.s==='P'||rc.s==='OD'||rc.s==='H')&&!rc.o?b('out','🏁 Check-Out','#0148b1'):'')+
+  (pend?b('cancel','✖ Hatao','#64748b'):'')+'</div>'+
+  (canEdit()?'':'<div class="mn">Aapki self-attendance Supervisor approve karega, tab hi report me ginegi.</div>')+'</div>'}
+function selfAct(k){
+ var me=myRow(),se=sess();if(!me||!se||window.__auditorView)return toast('Attendance abhi nahi bhar sakte');
+ var td=ymd(new Date()),r0=rec(td,me.name)||{},pend=!!(r0.sf&&!r0.ap&&r0.s),auto=canEdit();
+ if(k==='out'){if(!(r0.s==='P'||r0.s==='OD'||r0.s==='H')||r0.o)return toast('Check-Out abhi nahi ho sakta')}
+ else if(k==='cancel'){if(!pend)return}
+ else if(r0.s&&!pend)return toast('Aaj ki attendance pehle se mark hai');
+ var day=DB[td]||(DB[td]={}),r=day[me.name]||(day[me.name]={});
+ if(k==='out')r.o=nowHM();
+ else if(k==='cancel'){r.s='';r.sf=0;r.ap=0;r.i='';r.o=''}
+ else{r.s=k;r.sf=1;r.ap=auto?1:0;r.by=se.u;if(k==='P'||k==='OD'){if(!r.i)r.i=nowHM()}else{r.i='';r.o=''}}
+ upsert(td,me.name,r);
+ if(!r.s&&!r.sh&&!r.i&&!r.o&&!r.ot&&!r.r&&!r.lt){delete day[me.name];if(!Object.keys(day).length)delete DB[td]}
+ if(!save())return;
+ try{audit('ATT_SELF','attendance',me.name+' '+td+': '+k)}catch(e){}
+ toast(k==='out'?'Check-Out '+nowHM()+' note ho gaya':k==='cancel'?'Hata diya':(auto?'Attendance lag gayi':'Bhej di — Supervisor approve karega'));
+ refresh()}
+function bkCount(){var n=0;Object.keys(sel).forEach(function(k){if(sel[k])n++});return n}
+function bulkBar(){
+ return '<div class="ebar bulk"><b id="bkCnt" style="font-size:13px">'+bkCount()+' chune</b><button type="button" class="g" data-act="selall">☑ Sab chuno / hatao</button><select id="attBulkS">'+ORDER.map(function(k){return '<option value="'+k+'">'+ST[k].l+' ('+ST[k].s+')</option>'}).join('')+'<option value="CLEAR">Hatao (khali)</option></select><button type="button" class="ok" data-act="bulk">▶ Chune hue par lagao</button></div>'}
+function updBk(){var e=document.getElementById('bkCnt');if(e)e.textContent=bkCount()+' chune'}
+function putS(d,n,s,sh){
+ if(!isAdmin()&&isLocked(d,n))return 0;
+ var day=DB[d]||(DB[d]={}),r=day[n]||(day[n]={});
+ r.s=s;if(sh!==undefined&&!r.sh)r.sh=sh;var se=sess();if(se)r.by=se.u;if(r.sf&&!r.ap)r.ap=1;if(!r.s){r.sf=0;r.ap=0}
+ upsert(d,n,r);
+ if(!r.s&&!r.sh&&!r.i&&!r.o&&!r.ot&&!r.r&&!r.lt){delete day[n];if(!Object.keys(day).length)delete DB[d]}
+ return 1}
+function bulkApply(){
+ if(!canEdit())return toast('Sirf Admin / Supervisor');
+ if(curDate>ymd(new Date()))return toast('Aage ki date ki attendance nahi bhar sakte');
+ var st=(document.getElementById('attBulkS')||{}).value,names=Object.keys(sel).filter(function(k){return sel[k]});
+ if(!names.length)return toast('Pehle employees chuno (left ka box)');
+ var ok=0,skip=0;names.forEach(function(n){if(putS(curDate,n,st==='CLEAR'?'':st))ok++;else skip++});
+ if(ok&&!save())return;
+ try{audit('ATT_BULK','attendance',curDate+': '+(st==='CLEAR'?'clear':st)+' x'+ok)}catch(e){}
+ sel={};toast(ok+' employees par lag gaya'+(skip?' • '+skip+' lock the (chhode)':''));renderDay()}
+function copyPrev(){
+ if(!canEdit())return toast('Sirf Admin / Supervisor');
+ if(curDate>ymd(new Date()))return toast('Aage ki date ki attendance nahi bhar sakte');
+ var src='',d=pd(curDate);for(var i=0;i<7;i++){d.setDate(d.getDate()-1);var k=ymd(d);if(DB[k]&&Object.keys(DB[k]).length){src=k;break}}
+ if(!src)return toast('Pichhle 7 din me koi attendance nahi mili');
+ var rows=dayRowsForPrint(),pl=[];
+ rows.forEach(function(r){var x=rec(src,r.name),cur=rec(curDate,r.name);if(cur&&cur.s)return;if(x&&x.s&&!(x.sf&&!x.ap)&&['P','A','L','H','OD'].indexOf(x.s)>=0)pl.push([r.name,x.s,x.sh||''])});
+ if(!pl.length)return toast('Copy karne layak kuch nahi (sab mark hain)');
+ if(!confirm(fmt(src)+' ki attendance '+pl.length+' employees par '+fmt(curDate)+' ko copy karein?\n(Sirf jinki aaj ki attendance abhi mark nahi hai. WO / Holiday / Comp-Off copy nahi hote.)'))return;
+ var ok=0;pl.forEach(function(p){if(putS(curDate,p[0],p[1],p[2]||undefined))ok++});
+ if(ok&&!save())return;
+ try{audit('ATT_COPY','attendance',src+' -> '+curDate+' x'+ok)}catch(e){}
+ toast(ok+' employees ki attendance copy hui');renderDay()}
+function apprOne(d,n){var x=rec(d,n);if(!x||!x.sf||x.ap)return 0;x.ap=1;upsert(d,n,x);return 1}
+function apprAll(){
+ if(!canEdit())return toast('Sirf Admin / Supervisor');
+ var k=0;dayRowsForPrint().forEach(function(r){k+=apprOne(curDate,r.name)});
+ if(!k)return toast('Approve karne ko kuch nahi');
+ if(!save())return;try{audit('ATT_APPROVE','attendance',curDate+' x'+k)}catch(e){}
+ toast(k+' self-attendance approve hui');refresh()}
 function refresh(){load();if(view==='day')renderDay();else if(view==='month')renderMonth();else renderList();updSteps()}
 function shiftDate(n){var d=pd(curDate);d.setDate(d.getDate()+n);var x=ymd(d);if(x>ymd(new Date())){toast('Aage ki date nahi chun sakte');return}curDate=x;renderDay()}
 function shiftMonth(n){var a=curMonth.split('-'),d=new Date(+a[0],+a[1]-1+n,1);curMonth=ymd(d).slice(0,7);renderMonth()}
@@ -21689,22 +21776,29 @@ function init(){
   if(a==='holi')return openHoliday();
   if(a==='lv'){lview=t.getAttribute('data-v');return renderList()}
   if(a==='qs'){var td=ymd(new Date()),sv=t.getAttribute('data-s'),c1=rec(td,n);if(setRec(td,n,{s:(c1&&c1.s===sv)?'':sv}))renderList();return}
-  if(a==='dprev')return shiftDate(-1);if(a==='dnext')return shiftDate(1);if(a==='dtoday'){curDate=ymd(new Date());return renderDay()}
+     if(a==='self')return selfAct(t.getAttribute('data-k'));
+   if(a==='sel'){sel[n]=!!t.checked;return updBk()}
+   if(a==='selall'){var vis=dayRowsForPrint(),allOn=vis.length&&vis.every(function(r){return sel[r.name]});vis.forEach(function(r){sel[r.name]=!allOn});return renderDay()}
+   if(a==='bulk')return bulkApply();
+   if(a==='copyprev')return copyPrev();
+   if(a==='apprall')return apprAll();
+   if(a==='appr'){if(!canEdit())return;if(apprOne(curDate,n)&&save()){try{audit('ATT_APPROVE','attendance',n+' '+curDate)}catch(e){}toast('Approve ho gayi')}return renderDay()}
+   if(a==='dprev')return shiftDate(-1);if(a==='dnext')return shiftDate(1);if(a==='dtoday'){curDate=ymd(new Date());return renderDay()}
   if(a==='mprev')return shiftMonth(-1);if(a==='mnext')return shiftMonth(1);
   if(a==='pday')return printDay();if(a==='pmonth')return printMonth();if(a==='csv')return csvMonth();if(a==='backup')return doBackup();
   if(a==='restore'){var f=document.getElementById('attFile');if(f)f.click();return}
   if(a==='ex'){open[n]=!open[n];var row=t.closest('.er');if(row)row.classList.toggle('open',!!open[n]);return}
   if(a==='st'){var s=t.getAttribute('data-s'),cur=rec(curDate,n);var same=cur&&cur.s===s;if(setRec(curDate,n,{s:same?'':s}))renderDay();return}
-  if(a==='allp'){if(curDate>ymd(new Date())){toast('Aage ki date ki attendance nahi bhar sakte');return}var rows=filt(emps(),($('#attDept')||{}).value||'',($('#attQ')||{}).value||''),k=0;rows.forEach(function(r){if(!eff(curDate,r.name)){var day=DB[curDate]||(DB[curDate]={});var rr=(day[r.name]||(day[r.name]={}));rr.s='P';upsert(curDate,r.name,rr);k++}});if(!canEdit()){toast('Sirf Admin / Supervisor');return}if(k){save();toast(k+' employee Present mark hue')}else toast('Sab pehle se mark hain');return renderDay()}
+  if(a==='allp'){if(curDate>ymd(new Date())){toast('Aage ki date ki attendance nahi bhar sakte');return}var rows=filt(emps(),($('#attDept')||{}).value||'',($('#attQ')||{}).value||''),k=0;rows.forEach(function(r){var xr=rec(curDate,r.name);if(!eff(curDate,r.name)&&!(xr&&xr.s)){var day=DB[curDate]||(DB[curDate]={});var rr=(day[r.name]||(day[r.name]={}));rr.s='P';upsert(curDate,r.name,rr);k++}});if(!canEdit()){toast('Sirf Admin / Supervisor');return}if(k){save();toast(k+' employee Present mark hue')}else toast('Sab pehle se mark hain');return renderDay()}
   if(a==='cell'){if(!canEdit())return toast('Sirf Admin / Supervisor attendance bhar sakte hain');var d=t.getAttribute('data-d'),r0=rec(d,n),c0=r0&&r0.s||'',i=ORDER.indexOf(c0),nx=i+1>=ORDER.length?'':ORDER[i+1];if(setRec(d,n,{s:nx})){var x=nx?ST[nx]:null;t.textContent=x?x.s:'';if(x){t.style.setProperty('background',x.c,'important');t.style.setProperty('color','#fff','important')}else{t.style.removeProperty('background');t.style.removeProperty('color')}
-    var rowTr=t.closest('tr'),days=monthDays(curMonth),tt=totals(n,days),c=rowTr.querySelectorAll('td.tt');c[0].textContent=tt.P;c[1].textContent=tt.H;c[2].textContent=tt.A;c[3].textContent=tt.L;c[4].textContent=tt.WO+tt.HO;c[5].innerHTML='<b>'+tt.work+'</b>';c[6].textContent=tt.ot||''}return}
+    var rowTr=t.closest('tr'),days=monthDays(curMonth),tt=totals(n,days),c=rowTr.querySelectorAll('td.tt'),tb=document.createElement('tbody');tb.innerHTML='<tr>'+totCells(tt)+'</tr>';var nc=tb.firstChild.children;for(var q=0;q<c.length&&q<nc.length;q++)c[q].innerHTML=nc[q].innerHTML}return}
  });
  pn.addEventListener('change',function(e){var t=e.target;
   if(t.id==='attDate'&&t.value){curDate=t.value>ymd(new Date())?ymd(new Date()):t.value;if(t.value>curDate)toast('Aage ki date nahi chun sakte');return renderDay()}
   if(t.id==='attMonth'&&t.value){curMonth=t.value;return renderMonth()}
   if(t.id==='attDept')return renderDay();if(t.id==='attMDept')return renderMonth();
   if(t.id==='attFile'&&t.files&&t.files[0]){doRestore(t.files[0]);t.value='';return}
-  var f=t.getAttribute&&t.getAttribute('data-f');if(f){var n=t.getAttribute('data-n'),p={};p[f]=(f==='sh'&&t.value==='General')?'':t.value;if(setRec(curDate,n,p)){var row=t.closest('.er'),rc=rec(curDate,n),sm=row&&row.querySelector('.en small');if(sm){var base=sm.textContent.replace(/ • [\d.]+h$/,'');sm.textContent=base+(hrs(rc)?' • '+hrs(rc):'')};toast('Save ho gaya')}}
+  var f=t.getAttribute&&t.getAttribute('data-f');if(f){var n=t.getAttribute('data-n'),p={};p[f]=(f==='sh'&&t.value==='General')?'':(t.type==='checkbox'?(t.checked?1:''):t.value);if(setRec(curDate,n,p)){var row=t.closest('.er'),rc=rec(curDate,n),sm=row&&row.querySelector('.en small');if(sm){var base=sm.textContent.replace(/ • [\d.]+h$/,'');sm.textContent=base+(hrs(rc)?' • '+hrs(rc):'')};toast('Save ho gaya')}}
  });
  pn.addEventListener('input',function(e){var t=e.target;if(t.id==='attQ')renderDay();if(t.id==='attMQ')renderMonth()});
  setView('list');return true;
