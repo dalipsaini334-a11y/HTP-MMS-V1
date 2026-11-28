@@ -9517,7 +9517,15 @@ function hqOpts(dyn) {
   hqList('oxyRep').forEach(function (r) { add(r.furnace); });
   return out.sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); });
 }
+function hqPairOpts(p) { return p.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join(''); }
 function hqRefreshSelects() {
+  [].slice.call(document.querySelectorAll('select[data-pairs]')).forEach(function (s) {
+    const pr = s.getAttribute('data-pairs').split('.'), c = HQ_CFG[pr[0]], fd = c && c.fields.filter(function (x) { return x.k === pr[1]; })[0];
+    if (!fd || !fd.pairs) return;
+    const cur = s.value, p = fd.pairs();
+    if (cur && !p.some(function (x) { return x[0] === cur; })) p.push([cur, String(cur).replace(/^spares:/, 'Spare #') + ' (saved)']);
+    s.innerHTML = hqPairOpts(p); s.value = cur;
+  });
   [].slice.call(document.querySelectorAll('select[data-dyn]')).forEach(function (s) {
     const cur = s.value, opts = hqOpts(s.getAttribute('data-dyn'));
     s.innerHTML = opts.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + (s.getAttribute('data-add') ? '<option value="__add__">➕ Add new furnace / machine…</option>' : '');
@@ -9539,7 +9547,9 @@ function hqFieldHtml(key, fd) {
   const id = 'hq_' + key + '_' + fd.k;
   const ch = 'hqChange(\'' + key + '\',\'' + fd.k + '\')';
   let inp;
-  if (fd.t === 'select') {
+  if (fd.t === 'select' && fd.pairs) {
+    inp = '<select id="' + id + '" data-pairs="' + key + '.' + fd.k + '" onchange="' + ch + '">' + hqPairOpts(fd.pairs()) + '</select>';
+  } else if (fd.t === 'select') {
     const opts = fd.dyn ? hqOpts(fd.dyn) : fd.o;
     inp = '<select id="' + id + '"' + (fd.dyn ? ' data-dyn="' + fd.dyn + '" data-add="1"' : '') + ' onchange="' + ch + '">' + opts.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + (fd.dyn ? '<option value="__add__">➕ Add new furnace / machine…</option>' : '') + '</select>';
   } else if (fd.t === 'textarea') {
@@ -9588,6 +9598,7 @@ function hqFill(key, rec) {
     if (fd.t === 'image') { HQ_IMG[key + '.' + fd.k] = (rec && rec[fd.k]) || ''; hqImgPrev(key, fd.k); return; }
     let v = rec ? rec[fd.k] : (typeof fd.d === 'function' ? fd.d() : fd.d);
     hqSet('hq_' + key + '_' + fd.k, v);
+    if (fd.pairs) { const e = hqEl('hq_' + key + '_' + fd.k); if (e && v && e.value !== String(v)) { e.insertAdjacentHTML('beforeend', '<option value="' + esc(v) + '">' + esc(String(v).replace(/^spares:/, 'Spare #')) + ' (saved)</option>'); e.value = v; } }
   });
 }
 function hqCalc(key) {
@@ -9670,9 +9681,11 @@ function hqSave(key) {
   }
   const list = hqList(key), oldId = hqV('hq_' + key + '__id'), now = new Date().toISOString();
   const idx = oldId ? list.findIndex(function (x) { return String(x.id) === oldId; }) : -1;
+  const __old = idx >= 0 ? Object.assign({}, list[idx]) : null;
   if (idx >= 0) { const pv = list[idx]; if (String(pv.approvedBy || pv.verifiedBy || '').trim()) { const why = prompt('This record is already approved. Enter the reason for editing (required):', ''); if (!why || !why.trim()) return alert('An approved record cannot be edited without a reason.'); r.editReasons = (pv.editReasons || []).concat([{ at: now, by: (mmsSession() || {}).u || '', reason: why.trim() }]); } r.id = list[idx].id; r.createdAt = list[idx].createdAt || now; if (HQ_APPR[key]) { r.preparedUser = list[idx].preparedUser || hqWho(); if (String(pv.approvedBy || '').trim()) { r.prevApprovedBy = pv.approvedBy; r.approvedBy = ''; r.approvedAt = ''; r.approvedUser = ''; } } r.updatedAt = now; list[idx] = r; }
   else { r.id = hqUid(); r.createdAt = now; r.updatedAt = now; if (HQ_APPR[key]) { r.preparedUser = hqWho(); r.approvedBy = ''; } list.push(r); }
   persist(key);
+  if (key === 'oxyRep' && window.oxyRepAfterSave) { try { window.oxyRepAfterSave(r, __old); } catch (e) { console.warn(e); } }
   const was = idx >= 0;
   hqClear(key); try { hqMonthFollow(key, r); } catch (e) { } hqRender(key); hqDue();
   alert(was ? 'Record updated successfully.' : 'Record saved successfully.');
@@ -9693,7 +9706,8 @@ function hqDel(key, id) {
   if (!mmsGuardDelete(key)) return;
   const list = hqList(key), i = list.findIndex(function (x) { return String(x.id) === String(id); }); if (i < 0) return;
   if (!confirm('Delete this record?')) return;
-  list.splice(i, 1); persist(key);
+  const __rm = list[i]; list.splice(i, 1); persist(key);
+  if (key === 'oxyRep' && window.oxyRepAfterDel) { try { window.oxyRepAfterDel(__rm); } catch (e) { console.warn(e); } }
   if (hqV('hq_' + key + '__id') === String(id)) hqClear(key);
   hqRender(key); hqDue(); alert('Record deleted successfully.');
 }
@@ -10038,31 +10052,155 @@ function hqSatPrefill() {
   };
 
   const FREQ = { 'MONTHLY': 1, '3 MONTHS': 3, '6 MONTHS': 6, 'YEARLY': 12, 'TWO YEARS': 24 };
+  /* ===== v223 OXY PROBE REPLACEMENT (advance): history + life, auto-suggest from Impedance/MV checks, spare stock link, furnace status cards ===== */
+  const OXY_REASONS = ['Planned (Frequency)', 'Impedance High', 'MV Difference', 'Probe Failure', 'Other'];
+  const oxyDiff = function (a, b) { return Math.round((new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 86400000); };
+  const oxyRecs = function () { return hqList('oxyRep').filter(function (r) { return r && typeof r === 'object' && r.furnace && r.replDate; }); };
+  const oxyDesc = function (x, y) { return String(y.replDate).localeCompare(String(x.replDate)) || (Number(y.id) - Number(x.id)); };
+  const oxyLatest = function (fu) { return oxyRecs().filter(function (r) { return r.furnace === fu; }).sort(oxyDesc)[0] || null; };
+  const oxyPrev = function (fu, date) { return oxyRecs().filter(function (r) { return r.furnace === fu && String(r.replDate) < String(date); }).sort(oxyDesc)[0] || null; };
+  const oxyIsLatest = function (r) { const L = oxyLatest(r.furnace); return !L || String(L.id) === String(r.id); };
+  const oxyFurnaces = function () { const o = hqOpts('sqf').slice(); oxyRecs().forEach(function (r) { if (o.indexOf(r.furnace) < 0) o.push(r.furnace); }); return o; };
+  const oxySuggest = function (fu) {
+    const L = oxyLatest(fu), since = L ? String(L.replDate) : '', out = [];
+    const imp = hqSortDesc(hqList('oxyImp').filter(function (r) { return r && r.furnace === fu; }), 'date')[0];
+    const mv = hqSortDesc(hqList('oxyMV').filter(function (r) { return r && r.fc === fu; }), 'date')[0];
+    if (imp && imp.status === 'NOT OK' && String(imp.date) > since) out.push({ r: 'Impedance High', t: 'Impedance ' + imp.value + ' kΩ NOT OK (limit ' + imp.limit + ') on ' + hqFmtD(imp.date) });
+    if (mv && mv.status === 'NOT OK' && String(mv.date) > since) out.push({ r: 'MV Difference', t: 'MV diff ' + mv.diff + ' mV NOT OK (±' + mv.tol + ') on ' + hqFmtD(mv.date) });
+    return out;
+  };
+  const oxySparePairs = function () {
+    const all = Array.isArray(data.spares) ? data.spares : [];
+    const m = all.filter(function (x) { return /probe|oxy|o2 |zirconia/i.test(String(x.desc || '') + ' ' + String(x.spec || '')); });
+    return [['', '— Stock se nahi (deduction nahi) —']].concat((m.length ? m : all).map(function (x) { return ['spares:' + x.id, (x.desc || '') + (x.spec ? ' — ' + x.spec : '') + ' | Avail ' + inventoryAvailableQty(x)]; }));
+  };
+  const oxyCardsHtml = function () {
+    if (!document.getElementById('oxyRepCss')) {
+      const st = document.createElement('style'); st.id = 'oxyRepCss';
+      st.textContent = '#oxyRepCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px;margin:0 0 12px}' +
+        '#oxyRepCards .oc{--t:var(--c);background:rgba(127,150,175,.10);border:1px solid rgba(127,150,175,.35);border-top:4px solid var(--c);border-radius:14px;padding:10px 12px;color:inherit;font-size:12px;line-height:1.55}' +
+        'html:not(.aam-tl) #oxyRepCards .oc{--t:var(--cl)}' +
+        '#oxyRepCards .oh{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}' +
+        '#oxyRepCards .oh b{font-size:15px;color:inherit}' +
+        '#oxyRepCards .op{background:var(--c);color:#fff;font-weight:800;font-size:11px;border-radius:999px;padding:2px 9px;white-space:nowrap}' +
+        '#oxyRepCards .or{display:flex;justify-content:space-between;gap:8px}#oxyRepCards .or span{opacity:.72}#oxyRepCards .or b{text-align:right}' +
+        '#oxyRepCards .ow{color:var(--t);font-weight:700;margin-top:3px}' +
+        '#oxyRepCards .ob{margin-top:8px}#oxyRepCards .ob button{padding:6px 12px;font-size:12px;min-height:0}';
+      document.head.appendChild(st);
+    }
+    const row = function (l, v) { return '<div class="or"><span>' + l + '</span><b>' + v + '</b></div>'; };
+    let h = '';
+    oxyFurnaces().forEach(function (fu) {
+      const L = oxyLatest(fu), sg = oxySuggest(fu);
+      let st, c, cl;
+      const G = ['#188038', '#6fdc8c'], A = ['#e8710a', '#ffb86b'], R = ['#d93025', '#ff9a93'], N = ['#64748b', '#b6c4d4'];
+      if (!L) { st = 'NO RECORD'; [c, cl] = N; }
+      else { const d = hqDaysTo(L.nextDue); if (d < 0) { st = 'OVERDUE ' + (-d) + 'd'; [c, cl] = R; } else if (d <= 30) { st = 'DUE ' + d + 'd'; [c, cl] = A; } else { st = 'OK • ' + d + 'd left'; [c, cl] = G; } }
+      if (sg.length && L && hqDaysTo(L.nextDue) > 30) { st = 'CHECK NOT OK'; [c, cl] = R; }
+      const lives = oxyRecs().filter(function (r) { return r.furnace === fu && hqN(r.lifeDays) > 0; }).map(function (r) { return hqN(r.lifeDays); });
+      const avg = lives.length ? Math.round(lives.reduce(function (p, q) { return p + q; }, 0) / lives.length) : 0;
+      h += '<div class="oc" style="--c:' + c + ';--cl:' + cl + '"><div class="oh"><b>' + esc(fu) + '</b><span class="op">' + esc(st) + '</span></div>' +
+        (L ? row('Probe', esc(L.srid || '-')) + row('Lagaya', hqFmtD(L.replDate)) + row('Age', oxyDiff(hqToday(), L.replDate) + ' din') + row('Next due', hqFmtD(L.nextDue)) : '<div style="opacity:.72">Koi replacement record nahi</div>') +
+        (avg ? row('Avg probe life', avg + ' din (' + lives.length + ')') : '') +
+        sg.map(function (x) { return '<div class="ow">⚠ ' + esc(x.t) + '</div>'; }).join('') +
+        '<div class="ob"><button type="button" class="secondary" data-fu="' + esc(fu) + '" onclick="oxyRepNew(this.getAttribute(\'data-fu\'))">🔁 ' + (L ? 'Replace now' : 'Add record') + '</button></div></div>';
+    });
+    return h;
+  };
+  window.oxyRepNew = function (fu) {
+    hqClear('oxyRep'); hqRefreshSelects();
+    hqSet('hq_oxyRep_furnace', fu); hqSet('hq_oxyRep_replDate', hqToday());
+    try { HQ_CFG.oxyRep.onChange('furnace'); } catch (e) { }
+    hqCalc('oxyRep');
+    const el = hqEl('oxyRep'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth' });
+  };
+  window.oxyDueItems = function (items) {
+    oxyFurnaces().forEach(function (fu) {
+      const L = oxyLatest(fu);
+      if (L && L.nextDue) { const d = hqDaysTo(L.nextDue); if (d <= 30) items.push({ m: 'oxyRep', t: 'Oxy probe ' + fu + ' replacement', due: L.nextDue, d: d }); }
+      oxySuggest(fu).forEach(function (x) { items.push({ m: 'oxyRep', t: 'Oxy probe ' + fu + ': ' + x.t + ' — replacement suggest', due: '', d: 0 }); });
+    });
+  };
+  const oxyRefreshStock = function () { try { persist('spares'); persist('critical'); } catch (e) { } try { renderSparePartsTable(); renderCriticalTable(); } catch (e) { } };
+  window.oxyRepAfterSave = function (r, old) {
+    const note = []; let touched = false;
+    if (old && old.stockDone && old.spareLink) { applyNormalSpareDelta(String(old.spareLink).replace(/^spares:/, ''), -(num(old.spareQty) || 1)); touched = true; }
+    r.stockDone = false; r.spareLabel = '';
+    if (r.spareLink) {
+      const id = String(r.spareLink).replace(/^spares:/, ''), sp = findById(data.spares, id), q = num(r.spareQty) || 1;
+      if (!sp) note.push('Spare item nahi mila — stock kam nahi hua.');
+      else { const chk = applyNormalSpareDelta(id, q); if (chk && chk.ok) { r.stockDone = true; r.spareLabel = sp.desc + (sp.spec ? ' (' + sp.spec + ')' : ''); touched = true; } else note.push((chk && chk.msg) || 'Stock kam nahi hua.'); }
+    }
+    persist('oxyRep'); if (touched) oxyRefreshStock();
+    if (note.length) setTimeout(function () { alert('Oxy probe stock note:\n\n' + note.join('\n')); }, 200);
+  };
+  window.oxyRepAfterDel = function (rm) {
+    if (!rm || !rm.stockDone || !rm.spareLink) return;
+    applyNormalSpareDelta(String(rm.spareLink).replace(/^spares:/, ''), -(num(rm.spareQty) || 1)); oxyRefreshStock();
+    setTimeout(function () { alert('Probe spare stock wapas jod diya: ' + (rm.spareLabel || rm.spareLink) + ' × ' + (num(rm.spareQty) || 1)); }, 200);
+  };
+
   HQ_CFG.oxyRep = {
     key: 'oxyRep', title: 'OXY PROBE REPLACEMENT PLAN (FMT-HT-71)',
-    help: 'Oxy probe ki replacement date bharein — Next Due frequency ke hisab se auto aata hai. 30 din ya usse kam bachne par Dashboard par alert dikhta hai.',
+    help: 'Har replacement ek nayi entry hai — purani entries history ban jati hain (probe ki life din mein auto). Furnace chunte hi purana probe ID aur (agar Impedance / MV check NOT OK ho to) reason auto aata hai. Spare chunoge to probe ka stock 1 kam hoga aur Stock Ledger mein dikhega. Next Due frequency se auto; 30 din ya kam bachne par Dashboard alert.',
     docNo: 'FMT-HT-71 / REV-00 / DATE-10-04-2023',
     fields: [
       F('sno', 'Sr. No.', 'number', { d: function () { return hqList('oxyRep').reduce(function (m, r) { return Math.max(m, hqN(r.sno) || 0); }, 0) + 1; } }),
       F('instrument', 'Name of instrument', 'text', { d: 'OXY PROBE' }),
       F('furnace', 'Furnace No.', 'select', { dyn: 'sqf', o: HQ_SQF, req: true }),
-      F('srid', 'SR. NO / ID (make)', 'text', { req: true, ph: 'e.g. 2509043 VIRAP' }),
+      F('srid', 'NEW probe SR. NO / ID (make)', 'text', { req: true, ph: 'e.g. 2509043 VIRAP' }),
+      F('oldId', 'OLD probe SR. NO / ID (nikala hua)', 'text', { ph: 'Pichli entry se auto' }),
+      F('reason', 'Replacement Reason', 'select', { o: OXY_REASONS, d: 'Planned (Frequency)' }),
       F('freq', 'Change / Cal. Frequency', 'select', { o: Object.keys(FREQ), d: 'YEARLY' }),
       F('replDate', 'Replacement Date', 'date', { req: true }),
       F('nextDue', 'Next Due', 'date', { calc: true }),
+      F('lifeDays', 'Old probe life (din)', 'number', { calc: true }),
+      F('spareLink', 'Spare stock se probe (deduct)', 'select', { pairs: oxySparePairs }),
+      F('spareQty', 'Spare Qty', 'number', { d: 1 }),
       F('workBy', 'Work done by', 'text'),
       F('remark', 'Remark', 'text', { w: true })
     ],
-    calc: function (v) { return { nextDue: v.replDate ? hqAddMonths(v.replDate, FREQ[v.freq] || 12) : '' }; },
+    calc: function (v) {
+      const o = { nextDue: v.replDate ? hqAddMonths(v.replDate, FREQ[v.freq] || 12) : '', lifeDays: '' };
+      if (v.replDate && v.furnace) { const p = oxyPrev(v.furnace, v.replDate); if (p) o.lifeDays = oxyDiff(v.replDate, p.replDate); }
+      return o;
+    },
+    onChange: function (k) {
+      if (k !== 'furnace') return;
+      const fu = hqV('hq_oxyRep_furnace'), p = oxyLatest(fu), cur = hqV('hq_oxyRep_oldId');
+      if (!cur || cur === window.__oxyAutoOld) { window.__oxyAutoOld = p ? (p.srid || '') : ''; hqSet('hq_oxyRep_oldId', window.__oxyAutoOld); }
+      const sg = oxySuggest(fu);
+      if (sg.length && !hqV('hq_oxyRep__id')) hqSet('hq_oxyRep_reason', sg[0].r);
+    },
+    check: function (r) {
+      const m = {};
+      if (r.spareLink) {
+        const sp = findById(data.spares, String(r.spareLink).replace(/^spares:/, '')); if (!sp) return { err: 'Selected spare nahi mila.' };
+        const q = num(r.spareQty) || 1, oid = hqV('hq_oxyRep__id'), old = oid ? hqList('oxyRep').find(function (x) { return String(x.id) === oid; }) : null;
+        const back = (old && old.stockDone && old.spareLink === r.spareLink) ? (num(old.spareQty) || 1) : 0, av = inventoryAvailableQty(sp) + back;
+        if (av < q) return { err: 'Probe spare stock kam hai: Available ' + av + ', chahiye ' + q + '.\nStock add karo ya "Stock se nahi" chuno.' };
+      }
+      return m;
+    },
     sort: function (a, b) { return (hqN(a.sno) || 0) - (hqN(b.sno) || 0); },
     cols: [
       { h: 'Sr.', v: function (r) { return r.sno; } }, { h: 'Instrument', v: function (r) { return r.instrument; } }, { h: 'Furnace', v: function (r) { return r.furnace; } },
-      { h: 'SR.NO/ID', v: function (r) { return r.srid; } }, { h: 'Frequency', v: function (r) { return r.freq; } },
+      { h: 'NEW SR.NO/ID', v: function (r) { return r.srid; } }, { h: 'OLD SR.NO/ID', v: function (r) { return r.oldId; } }, { h: 'Reason', v: function (r) { return r.reason; } },
+      { h: 'Frequency', v: function (r) { return r.freq; } },
       { h: 'Replacement Date', v: function (r) { return hqFmtD(r.replDate); } }, { h: 'Next Due', v: function (r) { return hqFmtD(r.nextDue); } },
-      { h: 'Due In', html: true, v: function (r) { const d = hqDaysTo(r.nextDue); return d < 0 ? '<b style="color:#b91c1c">Overdue ' + (-d) + 'd</b>' : (d <= 30 ? '<b style="color:#b45309">' + d + ' days</b>' : d + ' days'); } },
+      { h: 'Due In', html: true, v: function (r) { if (!oxyIsLatest(r)) return '<span style="color:#64748b">Replaced (history)</span>'; const d = hqDaysTo(r.nextDue); return d < 0 ? '<b style="color:#b91c1c">Overdue ' + (-d) + 'd</b>' : (d <= 30 ? '<b style="color:#b45309">' + d + ' days</b>' : d + ' days'); } },
+      { h: 'Old Life (din)', v: function (r) { return r.lifeDays; } },
+      { h: 'Spare Stock', v: function (r) { return r.spareLink ? (r.stockDone ? '✔ ' + (r.spareLabel || '') + ' × ' + (r.spareQty || 1) : '⚠ not deducted') : '—'; } },
       { h: 'Remark', v: function (r) { return r.remark; } }
     ],
-    summary: function (l) { return [['Total Probes', l.length], ['Due ≤30 days / Overdue', l.filter(function (x) { return hqDaysTo(x.nextDue) <= 30; }).length]]; },
+    summary: function (l) {
+      const sm = hqEl('hq_oxyRep__sum');
+      if (sm) { let cd = hqEl('oxyRepCards'); if (!cd) { cd = document.createElement('div'); cd.id = 'oxyRepCards'; sm.parentNode.insertBefore(cd, sm); } cd.innerHTML = oxyCardsHtml(); }
+      const fus = oxyFurnaces().filter(function (fu) { return oxyLatest(fu); }), lat = fus.map(oxyLatest);
+      const lives = oxyRecs().filter(function (r) { return hqN(r.lifeDays) > 0; }).map(function (r) { return hqN(r.lifeDays); });
+      return [['Furnaces', fus.length], ['Due ≤30 days / Overdue', lat.filter(function (x) { return hqDaysTo(x.nextDue) <= 30; }).length],
+        ['Replace suggest (check NOT OK)', oxyFurnaces().filter(function (fu) { return oxySuggest(fu).length; }).length], ['Avg probe life (din)', lives.length ? Math.round(lives.reduce(function (p, c) { return p + c; }, 0) / lives.length) : '-']];
+    },
     printBtns: '<button class="secondary" onclick="hqPrintRep()">🖨️ Print Replacement Plan</button>'
   };
 })();
@@ -10278,7 +10416,9 @@ function hqPrintImp() {
 
 /* --- FMT-HT-71 --- */
 function hqPrintRep() {
-  const rows = hqList('oxyRep').slice().sort(function (a, b) { return (hqN(a.sno) || 0) - (hqN(b.sno) || 0); }), yr = new Date().getFullYear();
+  const _all = hqList('oxyRep').filter(function (r) { return r && r.furnace; }), _lat = {};
+  _all.forEach(function (r) { const L = _lat[r.furnace], a = String(r.replDate || ''), b = L ? String(L.replDate || '') : ''; if (!L || a > b || (a === b && Number(r.id) > Number(L.id))) _lat[r.furnace] = r; });   /* print: har furnace ka CURRENT probe (history nahi) */
+  const rows = _all.filter(function (r) { return _lat[r.furnace] === r; }).sort(function (a, b) { return (hqN(a.sno) || 0) - (hqN(b.sno) || 0); }), yr = new Date().getFullYear();
   const tr = rows.map(function (r, i) {
     const c = function (v) { return '<td class="c">' + esc(v) + '</td>'; };
     return '<tr style="height:26px">' + c(i + 1) + c(r.instrument) + c(r.furnace) + c(r.srid) + c(r.freq) + c(hqFmtD(r.replDate)) + c(hqFmtD(r.nextDue)) + '<td>' + esc(r.remark || '') + '</td></tr>';
@@ -10309,7 +10449,7 @@ function hqDueItems() {
     if (L && L.dueDate) { const d = hqDaysTo(L.dueDate); if (d <= 7) items.push({ m: 'satReport', t: 'SAT ' + fu, due: L.dueDate, d: d }); }
     if (L && hqN(L.usageNo) >= 170) items.push({ m: 'satReport', t: 'SAT thermocouple usage ' + L.usageNo + '/180 (' + fu + ')', due: '', d: 0 });
   });
-  hqList('oxyRep').forEach(function (r) { if (r.nextDue) { const d = hqDaysTo(r.nextDue); if (d <= 30) items.push({ m: 'oxyRep', t: 'Oxy probe ' + r.furnace + ' replacement', due: r.nextDue, d: d }); } });
+  try { if (window.oxyDueItems) window.oxyDueItems(items); } catch (e) { console.warn('oxyDue', e); }
   hqOpts('sqf').forEach(function (fu) {
     const L = hqSortDesc(hqList('oxyMV').filter(function (r) { return r.fc === fu; }), 'date')[0];
     if (L && L.nextDue && L.nextDue <= curYM) items.push({ m: 'oxyMV', t: 'Oxy probe MV check ' + fu, due: L.nextDue + '-01', d: hqDaysTo(L.nextDue + '-01') });
@@ -19356,6 +19496,7 @@ function ledgerRows(sp){
    if(!p||p.spareKind==='unlisted'||String(p.spareLink||'').indexOf('unlisted:')===0)return;
    if(String(p.id)===String(sp.id)||ids[p.spareLink||''])add(r.date,'Issue','PM - '+(r.machineNo||'')+' '+(r.template||''),-qn(p.qty,0))})})});
  (data.utility||[]).forEach(function(r){if(!r||r.type!=='log')return;(Array.isArray(r.spareParts)?r.spareParts:[]).forEach(function(p){if(ids[p.spareLink||''])add(r.date,'Issue','Maint & Utility - '+(r.itemName||'')+' ('+(r.activity||'')+')',-qn(p.qty,0))})});
+ (data.oxyRep||[]).forEach(function(r){if(r&&r.stockDone&&ids[r.spareLink])add(r.replDate,'Issue','Oxy Probe Replacement - '+(r.furnace||'')+(r.reason?' ('+r.reason+')':''),-qn(r.spareQty,1))});
  var k=spareLinkKey(sp.desc,sp.spec);
  (data.sparePurchase||[]).forEach(function(r){if(!r||r.status!=='Received'||r.stockAdded===false)return;
    var same=(r.desc===sp.desc&&String(r.spec||'')===String(sp.spec||''));try{same=same||spareLinkKey(r.desc,r.spec)===k}catch(e){}
