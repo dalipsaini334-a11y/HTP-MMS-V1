@@ -3230,7 +3230,7 @@ function editPC(i){if(!mmsGuardEdit('pc'))return;
 /* ===== POWER CUT FLOW: (1) Power cut start -> report, (2) Power restored -> report ===== */
 /* ===== DIESEL STOCK AUTO CALCULATION =====
    Opening = DG01 + DG02 stock | Closing = Opening + Add Stock - (DG01 + DG02 Consumed)
-   Nayi entry me DG01/DG02 stock pichli entry ke closing se auto bhar jata hai. */
+   Nayi entry me DG01/DG02 tank stock pichli entry jaisa rehta hai; Drum = pichla closing − dono tank (consumption drum se kategi). */
 function pcOpening(r){ const s=num(r.stock); return s ? s : num(r.dg1)+num(r.dg2)+num(r.drum); }
 function pcClosing(r){ return pcOpening(r)+num(r.add)-(num(r.c1)+num(r.c2)); }
 function pcPrevRec(date,time,selfId){
@@ -3252,10 +3252,11 @@ function pcAutoFill(){
   const p=pcPrevRec(f('pc_date'),f('pc_time'),null);
   if(!p) return;
   const r2=v=>Math.round(Math.max(0,v)*100)/100;
-  const t1=r2(num(p.dg1)-num(p.c1)), t2=r2(num(p.dg2)-num(p.c2));
+  // v222: consumption DG tank se nahi, DRUM se kategi. DG1 / DG2 tank stock pichli entry jaisa hi rehta hai.
+  const t1=r2(num(p.dg1)), t2=r2(num(p.dg2));
   setv('pc_dg1stock',t1);
   setv('pc_dg2stock',t2);
-  setv('pc_drum',r2(pcClosing(p)-t1-t2));   // drum = pichla closing − dono tank (Add Stock bhi isi me)
+  setv('pc_drum',Math.round((pcClosing(p)-t1-t2)*100)/100);   // drum = pichla closing − dono tank (Add Stock add, Consumption minus)
 }
 function pcStockCalc(){
   const e1=f('pc_dg1stock'), e2=f('pc_dg2stock'), e3=f('pc_drum');
