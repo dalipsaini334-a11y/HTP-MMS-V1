@@ -189,7 +189,7 @@ button{border:0;border-radius:8px;padding:9px 13px;cursor:pointer;font-weight:70
 }
 
 .pm-table{min-width:1200px}.pm-table td:nth-child(3){min-width:300px}.pm-table td:nth-child(4){min-width:220px}.pm-table td:nth-child(6),.pm-table td:nth-child(7),.pm-table td:nth-child(8){min-width:170px}.pm-table input,.pm-table textarea{width:100%;box-sizing:border-box;min-width:150px}.pm-print-page{display:none}
- .pm-method-img{max-height:220px;object-fit:contain;border:0} .pm-evidence-img{width:58px;height:48px;object-fit:cover;border:1px solid #b8c7d9;border-radius:5px;margin:2px;cursor:zoom-in;vertical-align:middle}.pm-evidence-box{min-width:170px}.pm-evidence-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.pm-evidence-actions button{padding:4px 7px;font-size:11px}.pm-editor-actions{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}.pm-editor-actions button{padding:5px 8px;font-size:11px} .pm-table td{vertical-align:middle} .pm-table select{min-width:120px;padding:6px;border:1px solid #bbb;border-radius:6px;background:#fff}
+ .pm-method-img{max-height:220px;object-fit:contain;border:0} .pm-evbox{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.pm-evth{position:relative;display:inline-block}.pm-evth img{width:46px;height:40px;object-fit:cover;border:1px solid #b8c7d9;border-radius:5px;cursor:zoom-in}.pm-evth b{position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:50%;width:16px;height:16px;font-size:12px;line-height:15px;text-align:center;cursor:pointer}.pm-evadd{display:inline-block;padding:4px 9px;border:1px dashed #6b8bab;border-radius:6px;cursor:pointer;font-size:14px}.pm-evidence-img{width:58px;height:48px;object-fit:cover;border:1px solid #b8c7d9;border-radius:5px;margin:2px;cursor:zoom-in;vertical-align:middle}.pm-evidence-box{min-width:170px}.pm-evidence-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.pm-evidence-actions button{padding:4px 7px;font-size:11px}.pm-editor-actions{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}.pm-editor-actions button{padding:5px 8px;font-size:11px} .pm-table td{vertical-align:middle} .pm-table select{min-width:120px;padding:6px;border:1px solid #bbb;border-radius:6px;background:#fff}
  .pm-table .pm-spare-pick{margin-top:5px;font-size:11px;min-width:150px;border:1px dashed #0f766e;color:#0f766e}
  .mttr-edit-input{width:64px;padding:4px;border:1px solid #0f766e;border-radius:5px;text-align:center;background:#eefaf7}
 .app-brand{display:flex;align-items:center;gap:12px}.app-brand img{width:58px;height:50px;object-fit:contain;background:#fff;border-radius:6px}.app-brand .title{margin:0}
@@ -3815,6 +3815,7 @@ function renderPMRows(rows){if(!PM_IN_INIT)PM_DIRTY=false;
  const rawRows=rows||[];rows=normalizePMRows(rows);
  const saved=window.__pmLoadedEntries||[];
  body.innerHTML=rows.map((r,i)=>{const imgs=pmMethodImages(f('pm_template'),rawRows[i]||r,i); const methodHtml=imgs.map(im=>`<img class="pm-method-img" src="${im.src}" style="max-width:180px;height:auto;display:block;margin:3px auto;cursor:zoom-in" onclick="window.open(this.src,'_blank')">`).join(''); const ev=Array.isArray(saved[i]?.evidence)?saved[i].evidence:[]; return `<tr data-pm-index="${i}"><td>${r.sno}</td><td>${esc(r.freq)}</td><td>${esc(r.activity)}</td><td>${esc(r.standard)}</td><td>${esc(r.method)}${methodHtml}</td><td><input class="pm-obs" list="pmObsList" autocomplete="off" placeholder="Select / type…" onfocus="this.dataset.t='';this.dataset.v=this.value;this.value=''" oninput="this.dataset.t='1'" onblur="if(!this.value&&!this.dataset.t)this.value=this.dataset.v||''"></td><td><select class="pm-work"><option value="">Select</option><option>OK</option><option>Not OK</option><option>N/A</option></select></td><td><input class="pm-rem" placeholder="Remark"></td><td><div class="pm-editor-actions"><button class="secondary" onclick="editPMCheckpoint(${i})">Edit</button><button class="danger" onclick="deletePMCheckpoint(${i})">Delete</button></div></td></tr>`}).join('');
+ [...body.querySelectorAll('tr')].forEach((tr,i)=>{const s=saved[i]||{};tr.__evidence=(Array.isArray(s.photos)?s.photos:Array.isArray(s.evidence)?s.evidence:[]).slice();pmRenderEvidenceCell(tr,i)});
  window.__pmLoadedEntries=null;
  restorePMSpareUsed(saved);
 }
@@ -3857,12 +3858,21 @@ function refreshPMSpareSelects(){
 function restorePMSpareUsed(saved){
  renderPMGlobalSpares((saved&&saved[0]&&Array.isArray(saved[0].spareUsed))?saved[0].spareUsed:[]);
 }
-function pmRenderEvidenceCell(tr,i){}
+function pmEvSrc(v){return window.mmsPhoto?mmsPhoto.src(v):v}
+function pmEvShrink(file,cb){var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var mx=800,k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.6))};im.onerror=function(){cb('')};im.src=rd.result};rd.onerror=function(){cb('')};rd.readAsDataURL(file)}
+function pmRenderEvidenceCell(tr,i){
+ if(!tr)return;var td=tr.querySelector('.pm-rem');td=td&&td.parentNode;if(!td)return;
+ var box=td.querySelector('.pm-evbox');if(!box){box=document.createElement('div');box.className='pm-evbox';td.appendChild(box)}
+ var L=Array.isArray(tr.__evidence)?tr.__evidence:(tr.__evidence=[]);
+ box.innerHTML=L.map(function(v,j){return '<span class="pm-evth"><img src="'+escAttr(pmEvSrc(v))+'" alt="evidence"><b data-x="'+j+'">&times;</b></span>'}).join('')+(L.length<4?'<label class="pm-evadd secondary">📷<input type="file" accept="image/*" capture="environment" multiple hidden></label>':'');
+ box.onclick=function(ev){var t=ev.target;if(t.tagName==='B'&&t.dataset.x!==undefined){tr.__evidence.splice(Number(t.dataset.x),1);PM_DIRTY=true;pmRenderEvidenceCell(tr,i);return}if(t.tagName==='IMG')window.open(t.src,'_blank')};
+ var inp=box.querySelector('input');if(inp)inp.onchange=function(){var fs=[].slice.call(inp.files||[]).slice(0,4-L.length),n=fs.length;if(!n)return;fs.forEach(function(f){pmEvShrink(f,function(d){if(d)tr.__evidence.push(d);if(--n===0){PM_DIRTY=true;pmRenderEvidenceCell(tr,i)}})})};
+}
 function loadPMTemplate(){
  let key=document.getElementById('pm_template')?.value, body=document.getElementById('pmBody'); if(!body||!key)return;
  renderPMRows(PM_CHECKLISTS[key]?.rows||[]);
 }
-function pmEntries(){const spareUsed=pmGlobalSpareEntries();return [...document.querySelectorAll('#pmBody tr')].map((tr,i)=>({observation:tr.querySelector('.pm-obs')?.value||'',workDone:tr.querySelector('.pm-work')?.value||'',remark:tr.querySelector('.pm-rem')?.value||'',spareUsed:i===0?spareUsed:[]}));}
+function pmEntries(){const spareUsed=pmGlobalSpareEntries();return [...document.querySelectorAll('#pmBody tr')].map((tr,i)=>({observation:tr.querySelector('.pm-obs')?.value||'',workDone:tr.querySelector('.pm-work')?.value||'',remark:tr.querySelector('.pm-rem')?.value||'',spareUsed:i===0?spareUsed:[],...((tr.__evidence&&tr.__evidence.length)?{photos:tr.__evidence.slice()}:{})}));}
 /* ===== SPARE COST ENGINE: Unit Price x Qty = Total (price Spare Inventory se auto-fill, edit bhi ho sakta hai) ===== */
 function spR2(n){return Math.round((Number(n)||0)*100)/100}
 function spQtyNum(q){const m=String(q==null?'':q).replace(/,/g,'').match(/\d+(?:\.\d+)?/);return m?parseFloat(m[0]):0}
@@ -4100,7 +4110,7 @@ function savePM(){
  alert((linked?'Preventive Maintenance record saved successfully.\n\nPM Check Sheet saved and PM Plan updated successfully.':'Preventive Maintenance record saved successfully.\n\nNote: PM Plan link could not be matched. Please check Machine No. and PM Plan month.')+(pmTcDone?'\n\n'+pmTcDone+' thermocouple replacement(s) date updated automatically (Spare + Critical stock also reduced where selected).':'')+(pmHist?'\n\nMachine History Card updated (spares / thermocouple used in this PM).':'')+(spareDeducted?'\n\nSpare Parts Inventory deducted automatically for the spare(s) used during this PM.':''));
 }
 function pmFillPlanMonthSelect(){const el=document.getElementById('pm_plan_month');if(!el)return;const cur=el.value;el.innerHTML='<option value="">Auto (month of Done Date)</option>'+PMPLAN_MONTHS.map(x=>'<option>'+x+'</option>').join('');el.value=cur;}
-function loadPMRecord(i){let r=data.pm[i];if(!r)return;edit.pm=i;setv('pm_template',r.template);setv('pm_machine_no',r.machineNo);setv('pm_start',r.start);setv('pm_end',r.end);setv('pm_date',r.date);setv('pm_date_to',r.dateTo||'');setv('pm_checked_by',r.checkedBy);pmFillPlanMonthSelect();setv('pm_verified_by',r.verifiedBy);setv('pm_plan_month',r.planMonth||'');setv('pm_remark',r.remark||'');setv('pm_action',r.action||'');setv('pm_action_target',r.actionTarget||'');setv('pm_action_status',r.actionStatus||'Open');window.__pmLoadedEntries=r.entries||[];renderPMRows(r.checklistRows||PM_CHECKLISTS[r.template]?.rows||[]);let trs=[...document.querySelectorAll('#pmBody tr')];(r.entries||[]).forEach((e,j)=>{if(!trs[j])return;trs[j].querySelector('.pm-obs').value=e.observation||'';trs[j].querySelector('.pm-work').value=e.workDone||'';trs[j].querySelector('.pm-rem').value=e.remark||'';trs[j].__evidence=Array.isArray(e.evidence)?e.evidence:[];pmRenderEvidenceCell(trs[j],j)});try{pmTcClearExtra();setv('pm_tc_select','');pmTcShowDone(r)}catch(e){}document.getElementById('pm').scrollIntoView({behavior:'smooth'});}
+function loadPMRecord(i){let r=data.pm[i];if(!r)return;edit.pm=i;setv('pm_template',r.template);setv('pm_machine_no',r.machineNo);setv('pm_start',r.start);setv('pm_end',r.end);setv('pm_date',r.date);setv('pm_date_to',r.dateTo||'');setv('pm_checked_by',r.checkedBy);pmFillPlanMonthSelect();setv('pm_verified_by',r.verifiedBy);setv('pm_plan_month',r.planMonth||'');setv('pm_remark',r.remark||'');setv('pm_action',r.action||'');setv('pm_action_target',r.actionTarget||'');setv('pm_action_status',r.actionStatus||'Open');window.__pmLoadedEntries=r.entries||[];renderPMRows(r.checklistRows||PM_CHECKLISTS[r.template]?.rows||[]);let trs=[...document.querySelectorAll('#pmBody tr')];(r.entries||[]).forEach((e,j)=>{if(!trs[j])return;trs[j].querySelector('.pm-obs').value=e.observation||'';trs[j].querySelector('.pm-work').value=e.workDone||'';trs[j].querySelector('.pm-rem').value=e.remark||'';trs[j].__evidence=Array.isArray(e.photos)?e.photos.slice():Array.isArray(e.evidence)?e.evidence.slice():[];pmRenderEvidenceCell(trs[j],j)});try{pmTcClearExtra();setv('pm_tc_select','');pmTcShowDone(r)}catch(e){}document.getElementById('pm').scrollIntoView({behavior:'smooth'});}
 function clearPM(){PM_DIRTY=false;edit.pm=null;setv('pm_start','');setv('pm_end','');setv('pm_checked_by',(mmsSession()||{}).u||'');setv('pm_verified_by','');pmFillPlanMonthSelect();setv('pm_remark','');setv('pm_plan_month','');setv('pm_action','');setv('pm_action_target','');setv('pm_action_status','Open');setv('pm_date',new Date().toISOString().slice(0,10));setv('pm_date_to','');setv('pm_machine_no','');setv('pm_tc_select','');pmTcClearExtra();renderPMGlobalSpares([]);loadPMTemplate();}
 function pmDateText(r){r=r||{};return fmtDate(r.date)+((r.dateTo&&r.dateTo>r.date)?' to '+fmtDate(r.dateTo):'')}
 function renderPMHistory(){let b=document.getElementById('pmHistoryBody');if(!b)return;let a=[...data.pm].sort((x,y)=>(y.date||'').localeCompare(x.date||''));b.innerHTML=a.map(r=>{let i=data.pm.indexOf(r);return `<tr><td>${esc(pmDateText(r))}</td><td>${esc(r.template)}</td><td>${esc(r.machineNo||'')}</td><td>${esc(r.start||'')}</td><td>${esc(r.end||'')}</td><td>${esc(r.checkedBy||'')}</td><td>${esc(r.verifiedBy||'')}</td><td><div class="editbar"><button class="secondary" onclick="loadPMRecord(${i})">Edit</button><button class="secondary" onclick="printPM(${i})">Print</button><button class="danger" onclick="delRow('pm',${i})">Delete</button></div></td></tr>`}).join('');}
@@ -4108,7 +4118,7 @@ function printPM(index){
  let r=index===undefined?{template:f('pm_template'),machineNo:f('pm_machine_no'),date:f('pm_date'),dateTo:f('pm_date_to'),start:f('pm_start'),end:f('pm_end'),checkedBy:f('pm_checked_by'),verifiedBy:f('pm_verified_by'),entries:pmEntries()}:data.pm[index];
  if(!r)return;
  let rows=normalizePMRows(r.checklistRows||PM_CHECKLISTS[r.template]?.rows||[]);
- let rowH=Math.max(5,Math.min(24,195/Math.max(rows.length,1))); let body=rows.map((x,i)=>{let e=(r.entries||[])[i]||{};let imgs=pmMethodImages(r.template,x,i).map(im=>`<img src="${im.src}" style="max-height:${Math.max(3,rowH-2)}mm">`).join('');let ev=(Array.isArray(e.evidence)?e.evidence:[]).map(src=>`<img src="${src}" style="max-width:28mm;max-height:${Math.max(5,rowH-2)}mm;object-fit:contain;margin:1mm">`).join('');return `<tr><td style="height:${rowH}mm">${x.sno}</td><td style="height:${rowH}mm"><b>${esc(x.freq)}</b></td><td class="activity" style="height:${rowH}mm">${esc(x.activity)}</td><td style="height:${rowH}mm"><b>${esc(x.standard)}</b></td><td class="method" style="height:${rowH}mm">${esc(x.method)}${imgs}</td><td style="height:${rowH}mm">${esc(e.observation)}</td><td style="height:${rowH}mm">${esc(e.workDone)}</td><td style="height:${rowH}mm">${esc(e.remark)}</td></tr>`}).join('');
+ let rowH=Math.max(5,Math.min(24,195/Math.max(rows.length,1))); let body=rows.map((x,i)=>{let e=(r.entries||[])[i]||{};let imgs=pmMethodImages(r.template,x,i).map(im=>`<img src="${im.src}" style="max-height:${Math.max(3,rowH-2)}mm">`).join('');let ev=(Array.isArray(e.photos)?e.photos:Array.isArray(e.evidence)?e.evidence:[]).map(src=>`<img src="${pmEvSrc(src)}" style="max-width:28mm;max-height:${Math.max(5,rowH-2)}mm;object-fit:contain;margin:1mm">`).join('');return `<tr><td style="height:${rowH}mm">${x.sno}</td><td style="height:${rowH}mm"><b>${esc(x.freq)}</b></td><td class="activity" style="height:${rowH}mm">${esc(x.activity)}</td><td style="height:${rowH}mm"><b>${esc(x.standard)}</b></td><td class="method" style="height:${rowH}mm">${esc(x.method)}${imgs}</td><td style="height:${rowH}mm">${esc(e.observation)}</td><td style="height:${rowH}mm">${esc(e.workDone)}</td><td style="height:${rowH}mm">${esc(e.remark)}</td></tr>`}).join('');
  let w=window.open('','_blank');if(!w)return alert('Please allow pop-ups to print PM sheet.');
  w.document.write(`<html><head><title>FMT-MNT-04 - ${esc(r.template)}</title><style>
 @page{size:A4 portrait;margin:7mm 0}body{margin:0;background:#fff;color:#000}.pm-exact-page{width:210mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;font-size:9px}.pm-exact-page *{box-sizing:border-box}.pm-head{border:2px solid #000;border-bottom:0}.pm-head-top{height:31mm;display:grid;grid-template-columns:34mm 1fr;border-bottom:2px solid #000}.logo-cell{display:flex;align-items:center;justify-content:center;border-right:2px solid #000}.logo-cell img{max-width:30mm;max-height:27mm}.pm-company{display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800}.pm-row{display:grid;border-bottom:1px solid #000}.pm-row.r2{grid-template-columns:40% 30% 30%;height:16mm}.pm-row.r3{grid-template-columns:34% 30% 36%;height:12mm}.pm-row>div{border-right:1px solid #000;padding:3px 4px;font-weight:700;display:flex;align-items:center}.pm-row>div:last-child{border-right:0}.pm-exact-table{width:100%;border-collapse:collapse;table-layout:fixed}.pm-exact-table th,.pm-exact-table td{border:1px solid #000;vertical-align:middle;padding:3px}.pm-exact-table th{font-size:9px;height:18mm;text-align:center}.pm-exact-table td{font-size:8px;text-align:center;height:24mm}.pm-exact-table col:nth-child(1){width:7.3%}.pm-exact-table col:nth-child(2){width:10%}.pm-exact-table col:nth-child(3){width:23%}.pm-exact-table col:nth-child(4){width:12.2%}.pm-exact-table col:nth-child(5){width:12.2%}.pm-exact-table col:nth-child(6){width:12.2%}.pm-exact-table col:nth-child(7){width:12.2%}.pm-exact-table col:nth-child(8){width:11%}.pm-exact-table .activity{text-align:left;font-weight:600}.pm-exact-table .method img{max-width:22mm;max-height:20mm;object-fit:contain;display:block;margin:1mm auto}.pm-exact-foot{border:2px solid #000;border-top:0;height:10mm;display:grid;grid-template-columns:40% 60%;font-weight:700}.pm-exact-foot>div{display:flex;align-items:center;padding:3px 4px;border-right:1px solid #000}.pm-exact-foot>div:last-child{border-right:0}.pm-format-no{border:2px solid #000;border-top:0;height:7mm;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:9px}@media print{body{margin:0}}</style></head><body>
@@ -5343,7 +5353,7 @@ function mmRemoveMachine(){
 <div class="mms-box"><h3>✅ Data Validation</h3><button onclick="MMS.validate()">Run Full Validation</button><div id="mmsValidation"></div></div>
 <div class="mms-box"><h3>🗓 Financial Year</h3><select id="mmsFY"></select><button onclick="MMS.addFY()">Add Future FY</button><button onclick="MMS.applyFY()">Apply FY</button></div>
 <div class="mms-box"><h3>📝 Audit Trail</h3><div class="mms-log" id="mmsAuditLog"></div><button onclick="MMS.exportAudit()">Export Audit CSV</button></div>
-<div class="mms-box"><h3>🔄 Google Sheet Live Sync</h3><div id="mmsGsStatus" style="font-size:11px;margin-bottom:6px">Not configured</div><div id="mmsGsPrimary" style="font-size:11px;margin-bottom:6px;color:#1e6b3a"></div><button onclick="MMS.gsTogglePrimary()">📱 Set/Unset This as Primary Device</button><div class="sub" style="margin-bottom:6px">Sirf ek device ko Primary mark karo — yeh naya master data seed kar sakta hai, baaki devices hamesha pehle server ka data lete hain.</div><button onclick="MMS.gsConfigure()">Configure URL / Token</button><button onclick="MMS.gsSync(false)">Sync Now</button><button onclick="MMS.gsDiag()">🔍 Check Sync Data</button><button onclick="MMS.gsRebuildReports()">Rebuild All Sheet Reports</button><button onclick="MMS.gsResetState()">Reset Sync State</button><div class="sub">Two-way sync with all users. Auto-syncs every 60 sec and a few seconds after each save.</div></div>
+<div class="mms-box"><h3>🔄 Google Sheet Live Sync</h3><div id="mmsGsStatus" style="font-size:11px;margin-bottom:6px">Not configured</div><div id="mmsGsPrimary" style="font-size:11px;margin-bottom:6px;color:#1e6b3a"></div><button onclick="MMS.gsTogglePrimary()">📱 Set/Unset This as Primary Device</button><div class="sub" style="margin-bottom:6px">Sirf ek device ko Primary mark karo — yeh naya master data seed kar sakta hai, baaki devices hamesha pehle server ka data lete hain.</div><button onclick="MMS.gsConfigure()">Configure URL / Token</button><button onclick="mmsPhoto.setup()">📷 Test Photo Upload (Drive)</button><button onclick="MMS.gsSync(false)">Sync Now</button><button onclick="MMS.gsDiag()">🔍 Check Sync Data</button><button onclick="MMS.gsRebuildReports()">Rebuild All Sheet Reports</button><button onclick="MMS.gsResetState()">Reset Sync State</button><div class="sub">Two-way sync with all users. Auto-syncs every 60 sec and a few seconds after each save.</div></div>
 <div class="mms-box"><h3>☁ Offline → Google Sheet</h3><div id="mmsSyncStatus"></div><button onclick="MMS.queueSync()">Prepare Sync Queue</button><button onclick="MMS.clearSyncQueue()">Clear Queue</button><div class="sub">Keeps offline data intact. Google Apps Script/API connection can be configured later.</div></div>
 <div class="mms-box"><h3>📈 Dashboard Alerts / KPIs</h3><div id="mmsKPIs"></div><button onclick="MMS.refreshKPIs()">Refresh KPIs</button></div>
 </div></div></div>
@@ -6558,7 +6568,7 @@ function gsHash(str){if(str.indexOf('"desc":')>=0&&str.indexOf('"min":')>=0&&str
 // Upgrade ke baad ek baar: purana base hash sno ke saath bana tha. Sno ko ginkar match karo - match ho to record badla nahi (dobara push nahi hoga).
 function gsSnoMigrated(js,oldH){const m=/"sno":(?:"[^"]*"|-?\d+(?:\.\d+)?)/.exec(js);if(!m)return false;for(let k=0;k<=800;k++){if(gsHashLegacy(js.replace(m[0],'"sno":'+k))===oldH)return true}return false}
 function gsHashLegacy(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
-function gsClean(r){return JSON.stringify(r,function(k,v){if(k==='evidence')return undefined;if(k==='sno'&&this&&this.machineNumber!==undefined&&this.costCenter!==undefined&&this.machineName!==undefined)return undefined;/* Machine Master ka S.No. har load par dobara ginta hai - sync ke liye change nahi */if((k==='h'||k==='s'||k==='p')&&this&&typeof this.u==='string'&&this.role!==undefined)return undefined;return v})}
+function gsClean(r){return JSON.stringify(r,function(k,v){if(k==='evidence')return undefined;if(k==='photos'&&Array.isArray(v))return v.filter(function(x){return !/^data:image/.test(String(x||''))});if(k==='sno'&&this&&this.machineNumber!==undefined&&this.costCenter!==undefined&&this.machineName!==undefined)return undefined;/* Machine Master ka S.No. har load par dobara ginta hai - sync ke liye change nahi */if((k==='h'||k==='s'||k==='p')&&this&&typeof this.u==='string'&&this.role!==undefined)return undefined;return v})}
 /* ===== Sheet report tabs: one tab per module (and per month), same columns as the print formats ===== */
 const GS_MONTHLY=['pf','pc','dg','mr','bd','mh','airCompressor','utility','pm','pmPlan','meeting'];
 const GS_MASTERS=['mttr','spares','critical','tc','cal','machineMaster','utility', 'audit','meeting','sparePurchase','powerCost','hpsebBill','satReport','satTemp','oxyMV','oxyImp','oxyRep','amc','amcLog','tus','furnChk','contingency','ptm','dsm','dsoot','dcTpl','dcMeta','printFmt','acAct','acDel','acEdit','apprCfg','docCtl','att','empOvr']; 
@@ -9685,6 +9695,8 @@ function hqSave(key) {
   if (idx >= 0) { const pv = list[idx]; if (String(pv.approvedBy || pv.verifiedBy || '').trim()) { const why = prompt('This record is already approved. Enter the reason for editing (required):', ''); if (!why || !why.trim()) return alert('An approved record cannot be edited without a reason.'); r.editReasons = (pv.editReasons || []).concat([{ at: now, by: (mmsSession() || {}).u || '', reason: why.trim() }]); } r.id = list[idx].id; r.createdAt = list[idx].createdAt || now; if (HQ_APPR[key]) { r.preparedUser = list[idx].preparedUser || hqWho(); if (String(pv.approvedBy || '').trim()) { r.prevApprovedBy = pv.approvedBy; r.approvedBy = ''; r.approvedAt = ''; r.approvedUser = ''; } } r.updatedAt = now; list[idx] = r; }
   else { r.id = hqUid(); r.createdAt = now; r.updatedAt = now; if (HQ_APPR[key]) { r.preparedUser = hqWho(); r.approvedBy = ''; } list.push(r); }
   persist(key);
+  if (key === 'amcLog' && window.amcLogAfterSave) { try { window.amcLogAfterSave(r, __old); } catch (e) { console.warn(e); } }
+  try { if (window.hqPhotoUp) window.hqPhotoUp(key); } catch (e) { }
   if (key === 'oxyRep' && window.oxyRepAfterSave) { try { window.oxyRepAfterSave(r, __old); } catch (e) { console.warn(e); } }
   const was = idx >= 0;
   hqClear(key); try { hqMonthFollow(key, r); } catch (e) { } hqRender(key); hqDue();
@@ -9707,6 +9719,7 @@ function hqDel(key, id) {
   const list = hqList(key), i = list.findIndex(function (x) { return String(x.id) === String(id); }); if (i < 0) return;
   if (!confirm('Delete this record?')) return;
   const __rm = list[i]; list.splice(i, 1); persist(key);
+  if (key === 'amcLog' && window.amcLogAfterDel) { try { window.amcLogAfterDel(__rm); } catch (e) { console.warn(e); } }
   if (key === 'oxyRep' && window.oxyRepAfterDel) { try { window.oxyRepAfterDel(__rm); } catch (e) { console.warn(e); } }
   if (hqV('hq_' + key + '__id') === String(id)) hqClear(key);
   hqRender(key); hqDue(); alert('Record deleted successfully.');
@@ -9741,7 +9754,7 @@ function hqMonthList(key) {
 }
 function hqRows(key) {
   const c = HQ_CFG[key], q = hqV('hq_' + key + '__search').toLowerCase(), ymSel = hqV('hq_' + key + '__month');
-  let a = hqList(key).filter(function (r) { return r && typeof r === 'object' && (!ymSel || hqRecYm(key, r) === ymSel) && (!q || Object.keys(r).filter(function (k) { return k !== 'diagram'; }).map(function (k) { return r[k]; }).join(' ').toLowerCase().indexOf(q) >= 0); });
+  let a = hqList(key).filter(function (r) { return r && typeof r === 'object' && (!ymSel || hqRecYm(key, r) === ymSel) && (!q || Object.keys(r).filter(function (k) { return k !== 'diagram' && !/^data:image/.test(String(r[k] || '')); }).map(function (k) { return r[k]; }).join(' ').toLowerCase().indexOf(q) >= 0); });
   if (c.sort) a = a.sort(c.sort);
   return a;
 }
@@ -9754,7 +9767,7 @@ function hqRender(key) {
     return '<tr>' + c.cols.map(function (x) { const v = x.v(r); return '<td>' + (x.html ? v : esc(v)) + '</td>'; }).join('') +
       '<td class="editbar">' + (c.rowPrint ? '<button class="secondary" onclick="' + c.rowPrint + '(\'' + r.id + '\')">🖨️ Print</button>' : '') +
       (HQ_APPR[key] && !String(r.approvedBy || '').trim() && !(typeof window.mmsApprAllowed === 'function' && !window.mmsApprAllowed(key)) ? '<button class="primary" onclick="hqApprove(\'' + key + '\',\'' + r.id + '\')">✔ Approve</button>' : '') +
-      '<button class="secondary" onclick="hqEdit(\'' + key + '\',\'' + r.id + '\')">Edit</button>' +
+      (c.rowBtns ? c.rowBtns(r) : '') + '<button class="secondary" onclick="hqEdit(\'' + key + '\',\'' + r.id + '\')">Edit</button>' +
       '<button class="danger" onclick="hqDel(\'' + key + '\',\'' + r.id + '\')">Delete</button></td></tr>';
   }).join('') || '<tr><td colspan="' + (c.cols.length + 1) + '">No records found.</td></tr>';
   const sum = hqEl('hq_' + key + '__sum');
@@ -9773,7 +9786,7 @@ function hqStBadge(ok) { return ok ? '<b style="color:#15803d">OK</b>' : '<b sty
 function hqImgPrev(key, k) {
   const el = hqEl('hq_' + key + '_' + k + '_prev'); if (!el) return;
   const v = HQ_IMG[key + '.' + k];
-  el.innerHTML = v ? '<img src="' + v + '" style="max-height:70px;border:1px solid #999;vertical-align:middle"> <a href="#" onclick="HQ_IMG[\'' + key + '.' + k + '\']=\'\';hqImgPrev(\'' + key + '\',\'' + k + '\');return false">remove</a>' : '<i>No image</i>';
+  el.innerHTML = v ? '<img src="' + (window.mmsPhoto ? mmsPhoto.src(v) : v) + '" style="max-height:70px;border:1px solid #999;vertical-align:middle"> <a href="#" onclick="HQ_IMG[\'' + key + '.' + k + '\']=\'\';hqImgPrev(\'' + key + '\',\'' + k + '\');return false">remove</a>' : '<i>No image</i>';
 }
 function hqImg(key, k, inp) {
   const f = inp.files && inp.files[0]; if (!f) return;
@@ -9781,10 +9794,17 @@ function hqImg(key, k, inp) {
   rd.onload = function () {
     const im = new Image();
     im.onload = function () {
-      const mx = 900, s = Math.min(1, mx / Math.max(im.width, im.height));
-      const cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s);
-      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
-      HQ_IMG[key + '.' + k] = cv.toDataURL('image/jpeg', 0.72); hqImgPrev(key, k);
+      const fdc = (HQ_CFG[key] && HQ_CFG[key].fields.filter(function (x) { return x.k === k; })[0]) || {}, mx = fdc.mx || 900, s = Math.min(1, mx / Math.max(im.width, im.height));
+      let sc = s, q = fdc.q || 0.72, out = '';
+      for (let t = 0; t < 8; t++) {   /* maxLen: Google Sheet cell limit (~50k chars) ke andar rakhne ke liye size ghatate jao */
+        const cv = document.createElement('canvas'); cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+        out = cv.toDataURL('image/jpeg', q);
+        if (!fdc.maxLen || out.length <= fdc.maxLen) break;
+        if (q > 0.4) q -= 0.1; else sc *= 0.85;
+      }
+      if (fdc.maxLen && out.length > fdc.maxLen) { alert('Photo bahut bhari hai — sheet sync ke liye chhoti nahi ho payi. Doosri / seedhi saaf photo lein.'); return; }
+      HQ_IMG[key + '.' + k] = out; hqImgPrev(key, k);
     };
     im.src = rd.result;
   };
@@ -10866,11 +10886,173 @@ hqInit(0);
     for (k = 1; k <= 24; k++) { ym = hqAddMonthsYM(cur, k); st = cellState(c, ym); if (st.s === 'up') return { s: 'up', ym: ym }; }
     return { s: 'none' };
   }
+  /* ===== v225: renewal tracker, cost & vendor report, spare link, photo, WhatsApp ===== */
+  function isRenewed(c) { return !!(c && hqList('amc').some(function (x) { return x !== c && String(x.renewOf || '') === String(c.id); })); }
+  function liveAmc() { return hqList('amc').filter(function (c) { return !isRenewed(c); }); }
+  function chainOf(c) {
+    var all = hqList('amc'), root = c, g = 0;
+    while (root.renewOf && g++ < 20) { var p = find(root.renewOf); if (!p) break; root = p; }
+    var out = [root], cur = root;
+    while (g++ < 60) { var nx = all.find(function (x) { return String(x.renewOf || '') === String(cur.id); }); if (!nx) break; out.push(nx); cur = nx; }
+    return out;
+  }
+  function addDays(d, n) { var x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
+  function xCss() {
+    if (el('amcXCss')) return;
+    var st = document.createElement('style'); st.id = 'amcXCss';
+    st.textContent = '#amcXMod{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:99990;overflow:auto;padding:10px}' +
+      '#amcXMod .xb{max-width:980px;margin:14px auto;border-radius:18px;padding:14px;background:#fff;color:#0b1f4a;border:1px solid #c5d1de}' +
+      'html:not(.aam-tl) #amcXMod .xb{background:#0e2238;color:#e6f0fa;border-color:#2a4a6b}' +
+      '#amcXMod h3{margin:0 0 4px;font-size:17px}#amcXMod .xs{font-size:12px;opacity:.75;margin-bottom:8px}' +
+      '#amcXMod .xk{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}' +
+      '#amcXMod .xt{--c:#0148b1;border:1px solid rgba(127,150,175,.35);border-top:4px solid var(--c);border-radius:12px;padding:8px 10px;background:rgba(127,150,175,.10)}' +
+      '#amcXMod .xt b{display:block;font-size:20px}#amcXMod .xt span{font-size:11.5px;opacity:.75;font-weight:600}' +
+      '#amcXMod table{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0 12px;background:transparent!important;color:inherit!important}' +
+      '#amcXMod th,#amcXMod td{padding:6px 8px;border-bottom:1px solid rgba(127,150,175,.3);text-align:left;color:inherit!important;background:transparent!important}' +
+      '#amcXMod th{background:rgba(127,150,175,.18)!important;font-weight:800}#amcXMod td.n,#amcXMod th.n{text-align:right}' +
+      '#amcXMod .xr{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}#amcXMod .xr i{display:block;height:10px;border-radius:99px;background:#0148b1}' +
+      '#amcXMod .xr span.l{flex:0 0 150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#amcXMod .xr b{flex:0 0 auto}' +
+      '#amcXMod .xa{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}#amcXMod .xa select{padding:6px;border-radius:8px}' +
+      '#amcXMod .xa button{padding:6px 12px;min-height:0;font-size:12px}#amcXMod img.ph{max-width:100%;border-radius:10px;display:block;margin:6px auto}';
+    document.head.appendChild(st);
+  }
+  function xModal(html) {
+    xCss(); var m = el('amcXMod'); if (m) m.remove();
+    m = document.createElement('div'); m.id = 'amcXMod';
+    m.innerHTML = '<div class="xb"><div style="text-align:right"><button type="button" class="danger" onclick="document.getElementById(\'amcXMod\').remove()">✕ Close</button></div>' + html + '</div>';
+    m.addEventListener('mousedown', function (e) { if (e.target === m) m.remove(); });
+    document.body.appendChild(m); return m;
+  }
+  window.amcRenew = function (id) {
+    var c = find(id); if (!c) return;
+    if (isRenewed(c) && !confirm('Ye contract pehle se renew ho chuka hai. Phir bhi naya renewal banayein?')) return;
+    amcGo('amc'); hqClear('amc');
+    var rec = Object.assign({}, c); delete rec.id; rec.sno = nextSno('amc'); rec.renewOf = String(c.id);
+    var st = c.endDate ? addDays(c.endDate, 1) : hqToday(); rec.startDate = st; rec.endDate = addDays(hqAddMonths(st, 12), -1);
+    rec.approvedBy = ''; rec.editReasons = undefined;
+    hqFill('amc', rec); try { applyBasis(); } catch (e) { } hqCalc('amc');
+    var sec = el('amc'); if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth' });
+    setTimeout(function () { alert('Renewal form bhar diya (purane contract ki details copy hui).\n\nNayi Start / End date aur AMC Value check karke Save karein. Purana contract "Renewed ✔" ho jayega aur plan mein sirf naya chalega.'); }, 300);
+  };
+  window.amcRenewHist = function (id) {
+    var c = find(id); if (!c) return; var ch = chainOf(c);
+    var rows = ch.map(function (x, i) {
+      var pv = ch[i - 1], pa = pv ? numOf(pv.amount) : NaN, na = numOf(x.amount), chg = (!isNaN(pa) && pa > 0 && !isNaN(na)) ? Math.round((na - pa) * 1000 / pa) / 10 : null;
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(x.vendor || '') + '</td><td>' + esc(x.amcType || '') + '</td><td>' + esc((x.startDate ? hqFmtD(x.startDate) : '') + (x.endDate ? ' to ' + hqFmtD(x.endDate) : '')) + '</td><td class="n">' + (isNaN(na) ? '' : inr(na)) + '</td><td class="n">' + (chg === null ? '' : (chg > 0 ? '+' : '') + chg + '%') + '</td><td>' + esc(cStatus(x).t) + '</td></tr>';
+    }).join('');
+    xModal('<h3>📜 Contract / Renewal History</h3><div class="xs">' + esc(lab(c)) + '</div><table><thead><tr><th>#</th><th>Vendor</th><th>Type</th><th>Period</th><th class="n">Value</th><th class="n">Change</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table>');
+  };
+  window.amcPhoto = function (id) {
+    var r = hqList('amcLog').find(function (x) { return String(x.id) === String(id); }); if (!r || !r.photo) return;
+    xModal('<h3>📎 Service Report / Job Card</h3><div class="xs">' + esc((r.equipName || '') + ' • ' + hqFmtD(r.visitDate) + (r.jobNo ? ' • ' + r.jobNo : '')) + '</div><img class="ph" src="' + (window.mmsPhoto ? mmsPhoto.src(r.photo) : r.photo) + '">' + (window.mmsPhoto && mmsPhoto.link(r.photo) ? '<div style="text-align:center"><a href="' + mmsPhoto.link(r.photo) + '" target="_blank" rel="noopener">Drive mein kholo</a></div>' : ''));
+  };
+
+  /* ---- Cost & Vendor report ---- */
+  function costData(y0) {
+    var fs = y0 + '-04-01', fe = (y0 + 1) + '-03-31', eq = {}, vn = {};
+    function ek(c) { return String(c.machineNo || c.equipNo || c.equipment || c.id).toLowerCase().replace(/\s+/g, ''); }
+    var cmap = {}; hqList('amc').forEach(function (c) { cmap[String(c.id)] = c; });
+    hqList('amc').forEach(function (c) {
+      var k = ek(c), e = eq[k] || (eq[k] = { name: lab(c), vendor: '', amc: 0, extra: 0, visits: 0, brk: 0 });
+      if (c.vendor) e.vendor = c.vendor;
+      var share = 0;
+      if (c.startDate && c.endDate && numOf(c.amount) > 0) {
+        var a = c.startDate > fs ? c.startDate : fs, b = c.endDate < fe ? c.endDate : fe;
+        if (b >= a) share = numOf(c.amount) * (dayNum(b) - dayNum(a) + 1) / (dayNum(c.endDate) - dayNum(c.startDate) + 1);
+      }
+      e.amc += share;
+      var v = vn[c.vendor || '(No vendor / In-house)'] || (vn[c.vendor || '(No vendor / In-house)'] = { amc: 0, extra: 0, visits: 0, done: 0, ontime: 0, post: 0, brk: 0 });
+      v.amc += share;
+    });
+    hqList('amcLog').forEach(function (l) {
+      if (!l.visitDate || l.visitDate < fs || l.visitDate > fe) return;
+      var c = cmap[String(l.contractId)]; if (!c) return;
+      var e = eq[ek(c)], v = vn[c.vendor || '(No vendor / In-house)'], cost = numOf(l.cost) || 0;
+      e.extra += cost; v.extra += cost;
+      if (l.status === 'Completed') { e.visits++; v.visits++; }
+      if (isBrk(l.visitType)) { e.brk++; v.brk++; }
+      if (l.status === 'Postponed') v.post++;
+      if (l.status === 'Completed' && !isBrk(l.visitType) && l.schedMonth) { v.done++; if (l.visitDate <= monthEnd(l.schedMonth)) v.ontime++; }
+    });
+    var E = Object.keys(eq).map(function (k) { var e = eq[k]; e.total = e.amc + e.extra; return e; }).filter(function (e) { return e.total > 0 || e.visits; }).sort(function (a, b) { return b.total - a.total; });
+    var V = Object.keys(vn).map(function (k) { var v = vn[k]; v.name = k; v.total = v.amc + v.extra; return v; }).filter(function (v) { return v.total > 0 || v.visits; }).sort(function (a, b) { return b.total - a.total; });
+    return { fs: fs, fe: fe, E: E, V: V };
+  }
+  function costHtml(y0, forPrint) {
+    var d = costData(y0), tAmc = 0, tEx = 0, tV = 0, tB = 0;
+    d.E.forEach(function (e) { tAmc += e.amc; tEx += e.extra; tV += e.visits; tB += e.brk; });
+    var mx = d.E.reduce(function (m, e) { return Math.max(m, e.total); }, 1);
+    var kp = [['Total spend', inr(Math.round(tAmc + tEx)), '#0148b1'], ['AMC value (FY share)', inr(Math.round(tAmc)), '#188038'], ['Extra / parts cost', inr(Math.round(tEx)), '#e8710a'], ['Completed visits', tV, '#7b1fa2'], ['Breakdown calls', tB, '#d93025']];
+    var bars = d.E.slice(0, 8).map(function (e) { return '<div class="xr"><span class="l" title="' + esc(e.name) + '">' + esc(e.name) + '</span><i style="width:' + Math.max(2, Math.round(e.total * 100 / mx) * 0.55) + '%"></i><b>' + inr(Math.round(e.total)) + '</b></div>'; }).join('');
+    var et = d.E.map(function (e, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(e.name) + '</td><td>' + esc(e.vendor) + '</td><td class="n">' + fmt(e.amc) + '</td><td class="n">' + fmt(e.extra) + '</td><td class="n"><b>' + fmt(e.total) + '</b></td><td class="n">' + e.visits + '</td><td class="n">' + e.brk + '</td></tr>'; }).join('') || '<tr><td colspan="8">Is saal ka koi data nahi.</td></tr>';
+    var vt = d.V.map(function (v, i) { var pc = v.done ? Math.round(v.ontime * 100 / v.done) + '%' : '—'; return '<tr><td>' + (i + 1) + '</td><td>' + esc(v.name) + '</td><td class="n">' + v.visits + '</td><td class="n">' + pc + '</td><td class="n">' + v.post + '</td><td class="n">' + v.brk + '</td><td class="n">' + fmt(v.extra) + '</td><td class="n"><b>' + fmt(v.total) + '</b></td></tr>'; }).join('') || '<tr><td colspan="8">Is saal ka koi data nahi.</td></tr>';
+    var t1 = '<table><thead><tr><th>#</th><th>Equipment</th><th>Vendor</th><th class="n">AMC value (₹)</th><th class="n">Extra cost (₹)</th><th class="n">Total (₹)</th><th class="n">Visits</th><th class="n">Brk calls</th></tr></thead><tbody>' + et + '</tbody></table>';
+    var t2 = '<table><thead><tr><th>#</th><th>Vendor</th><th class="n">Visits</th><th class="n">On-time %</th><th class="n">Postponed</th><th class="n">Brk calls</th><th class="n">Extra cost (₹)</th><th class="n">Total (₹)</th></tr></thead><tbody>' + vt + '</tbody></table>';
+    if (forPrint) return '<h3 style="margin:6px 0">Equipment-wise</h3>' + t1 + '<h3 style="margin:6px 0">Vendor-wise (scorecard)</h3>' + t2 + '<div style="font-size:10px">On-time % = scheduled visit "Service for Month" ke mahine ke andar complete hui. AMC value = contract value ka is FY mein aane wala hissa (din ke hisaab se).</div>';
+    return '<div class="xk">' + kp.map(function (k) { return '<div class="xt" style="--c:' + k[2] + '"><b>' + k[1] + '</b><span>' + k[0] + '</span></div>'; }).join('') + '</div>' +
+      (bars ? '<div style="font-weight:800;margin:8px 0 4px">Top equipment (total kharcha)</div>' + bars : '') +
+      '<div style="font-weight:800;margin:12px 0 2px">Equipment-wise</div>' + t1 + '<div style="font-weight:800;margin:4px 0 2px">Vendor-wise (scorecard)</div>' + t2 +
+      '<div class="xs">On-time % = scheduled visit "Service for Month" ke mahine ke andar complete hui. AMC value = contract value ka is FY mein aane wala hissa (din ke hisaab se).</div>';
+  }
+  window.amcCostReport = function (y0) {
+    var fys = {}; fys[fyOf(hqToday())] = 1;
+    hqList('amc').forEach(function (c) { if (c.startDate) fys[fyOf(c.startDate)] = 1; if (c.endDate) fys[fyOf(c.endDate)] = 1; });
+    hqList('amcLog').forEach(function (l) { if (l.visitDate) fys[fyOf(l.visitDate)] = 1; });
+    var ys = Object.keys(fys).map(Number).sort(function (a, b) { return b - a; }); y0 = y0 || ys[0];
+    window.__amcFY = y0;
+    xModal('<h3>💰 AMC & Service — Cost & Vendor Report</h3><div class="xa"><select id="amcFYsel" onchange="amcCostReport(+this.value)">' + ys.map(function (y) { return '<option value="' + y + '"' + (y === y0 ? ' selected' : '') + '>FY ' + y + '-' + String(y + 1).slice(2) + '</option>'; }).join('') +
+      '</select><button type="button" class="secondary" onclick="amcCostPrint()">🖨️ Print</button><button type="button" class="secondary" onclick="amcCostCsv()">⬇ Excel (CSV)</button></div>' + costHtml(y0));
+  };
+  window.amcCostPrint = function () {
+    var y0 = window.__amcFY;
+    hqWin('AMC-COST-' + y0, HQ_CSS, '<div class="ph"><img src="' + APP_LOGO + '"><div><div class="t1">AMC &amp; SERVICE COST / VENDOR REPORT — FY ' + y0 + '-' + String(y0 + 1).slice(2) + '</div><div class="t2" style="font-size:12px">Milestone Gears Ltd. Unit-7 Maintenance</div></div></div>' + costHtml(y0, true));
+  };
+  window.amcCostCsv = function () {
+    var d = costData(window.__amcFY), q = function (v) { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var out = [['EQUIPMENT-WISE'], ['Equipment', 'Vendor', 'AMC value (FY share)', 'Extra cost', 'Total', 'Visits', 'Breakdown calls']];
+    d.E.forEach(function (e) { out.push([e.name, e.vendor, Math.round(e.amc), Math.round(e.extra), Math.round(e.total), e.visits, e.brk]); });
+    out.push([], ['VENDOR-WISE'], ['Vendor', 'Visits', 'On-time %', 'Postponed', 'Breakdown calls', 'Extra cost', 'Total']);
+    d.V.forEach(function (v) { out.push([v.name, v.visits, v.done ? Math.round(v.ontime * 100 / v.done) : '', v.post, v.brk, Math.round(v.extra), Math.round(v.total)]); });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out.map(function (r) { return r.map(q).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
+    a.download = 'HTP_AMC_Cost_FY' + window.__amcFY + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+
+  /* ---- spare stock link for service visit ---- */
+  function amcSparePairs() {
+    var all = (Array.isArray(data.spares) ? data.spares : []).filter(function (x) { return inventoryAvailableQty(x) > 0; }).sort(function (a, b) { return String(a.desc || '').localeCompare(String(b.desc || '')); });
+    return [['', '— Koi spare stock se nahi —']].concat(all.map(function (x) { return ['spares:' + x.id, (x.desc || '') + (x.spec ? ' — ' + x.spec : '') + ' | Avail ' + inventoryAvailableQty(x)]; }));
+  }
+  function amcStockRefresh() { try { persist('spares'); persist('critical'); } catch (e) { } try { renderSparePartsTable(); renderCriticalTable(); } catch (e) { } }
+  window.amcLogAfterSave = function (r, old) {
+    var note = [], touched = false;
+    if (old && old.stockDone && old.spareLink) { applyNormalSpareDelta(String(old.spareLink).replace(/^spares:/, ''), -(num(old.spareQty) || 1)); touched = true; }
+    r.stockDone = false; r.spareLabel = '';
+    if (r.spareLink && r.status === 'Completed') {
+      var id = String(r.spareLink).replace(/^spares:/, ''), sp = findById(data.spares, id), q = num(r.spareQty) || 1;
+      if (!sp) note.push('Spare item nahi mila — stock kam nahi hua.');
+      else { var chk = applyNormalSpareDelta(id, q); if (chk && chk.ok) { r.stockDone = true; r.spareLabel = sp.desc + (sp.spec ? ' (' + sp.spec + ')' : ''); touched = true; } else note.push((chk && chk.msg) || 'Stock kam nahi hua.'); }
+    }
+    persist('amcLog'); if (touched) amcStockRefresh();
+    if (note.length) setTimeout(function () { alert('AMC spare stock note:\n\n' + note.join('\n')); }, 200);
+  };
+  window.amcLogAfterDel = function (rm) {
+    if (!rm || !rm.stockDone || !rm.spareLink) return;
+    applyNormalSpareDelta(String(rm.spareLink).replace(/^spares:/, ''), -(num(rm.spareQty) || 1)); amcStockRefresh();
+    setTimeout(function () { alert('Spare stock wapas jod diya: ' + (rm.spareLabel || rm.spareLink) + ' × ' + (num(rm.spareQty) || 1)); }, 200);
+  };
+  function waLink(c, sub) {
+    var t = telOf(c).replace(/^\+/, ''); if (!t) return '';
+    if (t.length === 10) t = '91' + t;
+    var msg = 'Namaste' + (c.contactPerson ? ' ' + c.contactPerson : '') + ',\n' + lab(c) + ' ki service: ' + sub + '.\nKripya service visit ki date confirm karein.\n– Maintenance Dept., Milestone Gears Unit-7';
+    return 'https://wa.me/' + t + '?text=' + encodeURIComponent(msg);
+  }
+
   function cStatus(c) {
+    if (isRenewed(c)) { var nx = hqList('amc').find(function (x) { return String(x.renewOf || '') === String(c.id); }); return { t: 'Renewed ✔' + (nx && nx.endDate ? ' (till ' + hqFmtD(nx.endDate) + ')' : ''), c: '#0f766e' }; }
     if (!c.endDate) return NOAMC.test(c.amcType || '') ? { t: 'Service only', c: '#2563eb' } : { t: 'No end date', c: '#555' };
     var d = hqDaysTo(c.endDate);
     if (d < 0) return { t: 'Expired', c: '#b91c1c' };
-    if (d <= 60) return { t: 'Expiring in ' + d + ' days', c: '#b45309' };
+    if (d <= 90) return { t: 'Expiring in ' + d + ' days', c: '#b45309' };
     return { t: 'Active', c: '#15803d' };
   }
   function hrNextTxt(h) {
@@ -10898,6 +11080,7 @@ hqInit(0);
       F('startDate', 'AMC Start Date', 'date'),
       F('endDate', 'AMC End Date', 'date'),
       F('amount', 'AMC Value (₹)', 'number', { ph: '0.00' }),
+      F('renewOf', 'Renewal of (purana contract)', 'select', { pairs: function () { return [['', '— Naya contract (renewal nahi) —']].concat(hqList('amc').map(function (c) { return [String(c.id), lab(c) + ' • ' + (c.vendor || '') + ' • ' + (c.startDate ? hqFmtD(c.startDate) : '') + ' to ' + (c.endDate ? hqFmtD(c.endDate) : '')]; })); } }),
       F('basis', 'Service Basis', 'select', { sec: 'C. SERVICE SCHEDULE', o: BASIS, d: 'Calendar (months)' }),
       F('freq', 'Service Frequency', 'select', { o: Object.keys(FREQ), d: 'Quarterly (3 months)' }),
       F('baseMonth', 'First Service Month', 'select', { o: MON, d: 'Apr' }),
@@ -10959,9 +11142,17 @@ hqInit(0);
     ],
     summary: function (l) {
       var act = 0, exp = 0, ex = 0;
+      l = l.filter(function (c) { return !isRenewed(c); });
       l.forEach(function (c) { var t = cStatus(c).t; if (t === 'Active') act++; else if (t === 'Expired') ex++; else if (/^Expiring/.test(t)) exp++; });
-      return [['Equipment', l.length], ['With AMC (active)', act], ['Expiring ≤60 days', exp], ['Expired', ex], ['Service overdue', l.filter(function (c) { return nextState(c).s === 'over'; }).length]];
+      return [['Equipment', l.length], ['With AMC (active)', act], ['Expiring ≤90 days', exp], ['Expired', ex], ['Service overdue', l.filter(function (c) { return nextState(c).s === 'over'; }).length]];
     },
+    rowBtns: function (r) {
+      var h = '';
+      if (r.endDate && !isRenewed(r)) h += '<button class="secondary" onclick="amcRenew(\'' + r.id + '\')">🔄 Renew</button>';
+      if (chainOf(r).length > 1) h += '<button class="secondary" onclick="amcRenewHist(\'' + r.id + '\')">📜 History</button>';
+      return h;
+    },
+    toolbarHtml: '<button class="secondary" onclick="amcCostReport()">💰 Cost &amp; Vendor Report</button>',
     printBtns: '<button class="secondary" onclick="hqPrintAmcContracts()">🖨️ Print Register</button>'
   };
 
@@ -10981,6 +11172,9 @@ hqInit(0);
       F('cost', 'Extra Charges / Parts Cost (₹)', 'number', { ph: '0.00' }),
       F('workDone', 'Work Done / Observations', 'text', { sec: 'B. WORK DETAILS', w: true }),
       F('partsReplaced', 'Parts / Consumables Replaced', 'text', { w: true }),
+      F('spareLink', 'Spare stock se part (deduct, Completed par)', 'select', { pairs: amcSparePairs }),
+      F('spareQty', 'Spare Qty', 'number', { d: 1 }),
+      F('photo', 'Service report / Job card photo (optional)', 'image', { w: true, mx: 800, q: 0.6, maxLen: 38000, drive: true }),
       F('attendedBy', 'Verified By (Our Person)', 'text'),
       F('nextDue', 'Next Service Due (auto)', 'text', { calc: true }),
       F('remark', 'Remark', 'text', { w: true })
@@ -11006,6 +11200,12 @@ hqInit(0);
       if (!c) return { err: 'Equipment / AMC select karein (pehle "AMC Contracts" me equipment add karein).' };
       if (!isBrk(r.visitType) && !r.schedMonth) return { err: '"Service for Month" bharein (plan ka mahina).' };
       if (isHrs(c) && r.status === 'Completed' && !isBrk(r.visitType) && isNaN(numOf(r.runHours))) return { err: 'Ye equipment running-hours par service hota hai — "Running Hours" (hour-meter reading) bharein, taaki agli service ka hisaab sahi bane.' };
+      if (r.spareLink && r.status === 'Completed') {
+        var sp = findById(data.spares, String(r.spareLink).replace(/^spares:/, '')); if (!sp) return { err: 'Selected spare nahi mila.' };
+        var q = num(r.spareQty) || 1, oid = hqV('hq_amcLog__id'), od = oid ? hqList('amcLog').find(function (x) { return String(x.id) === oid; }) : null;
+        var back = (od && od.stockDone && od.spareLink === r.spareLink) ? (num(od.spareQty) || 1) : 0, av = inventoryAvailableQty(sp) + back;
+        if (av < q) return { err: 'Spare stock kam hai: Available ' + av + ', chahiye ' + q + '.\nStock add karo ya "Koi spare stock se nahi" chuno.' };
+      }
       var w = [];
       if (r.status === 'Completed' && r.visitDate > hqToday()) w.push('Status Completed hai par visit date aaj ke baad ki hai.');
       if (!isBrk(r.visitType) && r.status === 'Completed' && hqList('amcLog').some(function (x) {
@@ -11026,6 +11226,8 @@ hqInit(0);
       { h: 'Run Hrs', v: function (r) { return r.runHours; } },
       { h: 'Cost (₹)', v: function (r) { return (r.cost === '' || r.cost === undefined || r.cost === null) ? '' : Number(r.cost).toLocaleString('en-IN'); } },
       { h: 'Work Done', v: function (r) { return r.workDone; } },
+      { h: 'Spare Stock', v: function (r) { return r.spareLink ? (r.stockDone ? '✔ ' + (r.spareLabel || '') + ' × ' + (r.spareQty || 1) : '⚠ not deducted') : ''; } },
+      { h: 'Photo', html: true, v: function (r) { return r.photo ? '<a href="#" onclick="amcPhoto(\'' + r.id + '\');return false">📎 View</a>' : ''; } },
       { h: 'Next Due', v: function (r) { return ndLbl(r.nextDue); } }
     ],
     summary: function (l) {
@@ -11034,6 +11236,7 @@ hqInit(0);
       ['Completed this month', l.filter(function (x) { return x.status === 'Completed' && String(x.visitDate || '').slice(0, 7) === cur; }).length],
       ['Scheduled / Postponed', l.filter(function (x) { return x.status === 'Scheduled' || x.status === 'Postponed'; }).length]];
     },
+    toolbarHtml: '<button class="secondary" onclick="amcCostReport()">💰 Cost &amp; Vendor Report</button>',
     printBtns: '<button class="secondary" onclick="hqPrintAmcLog()">🖨️ Print Service Log</button>'
   };
 
@@ -11101,13 +11304,13 @@ hqInit(0);
   function fyMonths(y0) { var a = [], i; for (i = 0; i < 12; i++) a.push(i < 9 ? y0 + '-' + pad(i + 4) : (y0 + 1) + '-' + pad(i - 8)); return a; }
   function planRows(y0, only) {
     var ms = fyMonths(y0);
-    return hqList('amc').slice().sort(function (a, b) { return (hqN(a.sno) || 0) - (hqN(b.sno) || 0); }).map(function (c) {
+    return liveAmc().slice().sort(function (a, b) { return (hqN(a.sno) || 0) - (hqN(b.sno) || 0); }).map(function (c) {
       return { c: c, cells: ms.map(function (ym) { return { ym: ym, st: cellState(c, ym) }; }) };
     }).filter(function (r) { return only !== 'pend' || r.cells.some(function (x) { return x.st.s === 'over' || x.st.s === 'due'; }); });
   }
   function pendingItems() {
     var out = [], cur = ymNow();
-    hqList('amc').forEach(function (c) {
+    liveAmc().forEach(function (c) {
       if (isHrs(c)) {
         var h = hrInfo(c);
         if (h && (h.state === 'over' || h.state === 'due')) out.push({ c: c, ym: cur, s: h.state === 'over' ? 'over' : 'due', hr: h });
@@ -11118,7 +11321,7 @@ hqInit(0);
           if (st.s === 'over' || st.s === 'due' || (st.s === 'up' && k === 1)) out.push({ c: c, ym: ym, s: st.s, log: st.log });
         }
       }
-      if (c.endDate && !NOAMC.test(c.amcType || '')) { var d = hqDaysTo(c.endDate); if (d <= 60) out.push({ c: c, s: 'exp', d: d }); }
+      if (c.endDate && !NOAMC.test(c.amcType || '')) { var d = hqDaysTo(c.endDate); if (d <= 90) out.push({ c: c, s: 'exp', d: d }); }
     });
     var ord = { over: 0, exp: 1, due: 2, up: 3 };
     return out.sort(function (x, y) { return (ord[x.s] - ord[y.s]) || String(x.ym || '').localeCompare(String(y.ym || '')); });
@@ -11137,13 +11340,13 @@ hqInit(0);
       var id = esc(String(c.id));
       return '<div class="amc-row amc-r-' + cls + '"><div class="amc-r-main"><b onclick="amcHist(\'' + id + '\')">' + esc(lab(c)) + (h ? ' <span class="amc-hr">\u23F1</span>' : '') + '</b><small>' + esc(c.vendor || (NOAMC.test(c.amcType || '') ? c.amcType : '')) + (c.contactPerson ? ' \u2022 ' + esc(c.contactPerson) : '') + '</small></div>' +
         '<div class="amc-r-mid"><span class="amc-pill amc-p-' + cls + '">' + pill + '</span><small>' + esc(sub) + '</small></div>' +
-        '<div class="amc-r-act">' + (t ? '<a class="amc-call" href="tel:' + esc(t) + '">\uD83D\uDCDE ' + esc(c.phone) + '</a>' : '') +
+        '<div class="amc-r-act">' + (t ? '<a class="amc-call" href="tel:' + esc(t) + '">\uD83D\uDCDE ' + esc(c.phone) + '</a>' : '') + (waLink(c, sub) ? '<a class="amc-call" target="_blank" rel="noopener" href="' + waLink(c, sub) + '">\uD83D\uDCAC WhatsApp</a>' : '') +
         (manualSrc(c) ? '<button type="button" class="secondary" onclick="amcHrs(\'' + id + '\')">Update hrs</button>' : '') +
         (x.ym ? '<button type="button" class="secondary" onclick="amcPlanCell(\'' + id + '\',\'' + x.ym + '\')">Log service</button>' : '<button type="button" class="secondary" onclick="amcGo(\'amc\');hqEdit(\'amc\',\'' + id + '\')">Open contract</button>') + '</div></div>';
     }).join('');
   }
   function kpiHtml(y0, cnt) {
-    var all = hqList('amc'), live = all.filter(function (c) { return cStatus(c).t !== 'Expired'; });
+    var all = liveAmc(), live = all.filter(function (c) { return cStatus(c).t !== 'Expired'; });
     var withAmc = all.filter(function (c) { return !NOAMC.test(c.amcType || '') && c.endDate && cStatus(c).t !== 'Expired'; }).length;
     var exp = all.filter(function (c) { return /^Expiring/.test(cStatus(c).t); }).length;
     var fs = y0 + '-04-01', fe = (y0 + 1) + '-03-31';
@@ -11240,7 +11443,7 @@ hqInit(0);
   /* ---------- dashboard alert card ---------- */
   function dueItems() {
     var items = [];
-    hqList('amc').forEach(function (c) {
+    liveAmc().forEach(function (c) {
       var st = nextState(c), L = lab(c), h = st.hr, due, d;
       if (st.s === 'over' || st.s === 'due' || (st.s === 'up' && st.ym === hqAddMonthsYM(ymNow(), 1))) {
         due = h ? hqToday() : monthEnd(st.ym); d = h ? (st.s === 'over' ? -1 : 0) : hqDaysTo(due);
@@ -11248,7 +11451,7 @@ hqInit(0);
           : L + (st.s === 'over' ? ' — service overdue (' + ymLbl(st.ym) + ')' : (st.s === 'due' ? ' — service due this month' : ' — service next month (' + ymLbl(st.ym) + ')'));
         items.push({ m: 'amcPlan', t: t, due: due, d: d });
       }
-      if (c.endDate && !NOAMC.test(c.amcType || '')) { var e = hqDaysTo(c.endDate); if (e <= 60) items.push({ m: 'amc', t: 'AMC ' + (e < 0 ? 'expired' : 'expiring') + ': ' + L, due: c.endDate, d: e }); }
+      if (c.endDate && !NOAMC.test(c.amcType || '')) { var e = hqDaysTo(c.endDate); if (e <= 90) items.push({ m: 'amc', t: 'AMC ' + (e < 0 ? 'expired' : 'expiring') + ': ' + L, due: c.endDate, d: e }); }
     });
     return items.sort(function (a, b) { return a.d - b.d; });
   }
@@ -19496,6 +19699,7 @@ function ledgerRows(sp){
    if(!p||p.spareKind==='unlisted'||String(p.spareLink||'').indexOf('unlisted:')===0)return;
    if(String(p.id)===String(sp.id)||ids[p.spareLink||''])add(r.date,'Issue','PM - '+(r.machineNo||'')+' '+(r.template||''),-qn(p.qty,0))})})});
  (data.utility||[]).forEach(function(r){if(!r||r.type!=='log')return;(Array.isArray(r.spareParts)?r.spareParts:[]).forEach(function(p){if(ids[p.spareLink||''])add(r.date,'Issue','Maint & Utility - '+(r.itemName||'')+' ('+(r.activity||'')+')',-qn(p.qty,0))})});
+ (data.amcLog||[]).forEach(function(r){if(r&&r.stockDone&&ids[r.spareLink])add(r.visitDate,'Issue','AMC / Service - '+(r.equipName||'')+(r.vendor?' ('+r.vendor+')':''),-qn(r.spareQty,1))});
  (data.oxyRep||[]).forEach(function(r){if(r&&r.stockDone&&ids[r.spareLink])add(r.replDate,'Issue','Oxy Probe Replacement - '+(r.furnace||'')+(r.reason?' ('+r.reason+')':''),-qn(r.spareQty,1))});
  var k=spareLinkKey(sp.desc,sp.spec);
  (data.sparePurchase||[]).forEach(function(r){if(!r||r.status!=='Received'||r.stockAdded===false)return;
@@ -20328,27 +20532,43 @@ function pgScan(){return;PGSEL.forEach(function(s){var tb=$(s);if(!tb)return;var
 /* ---------- 10) PHOTOS (MR / Breakdown) — sirf isi phone me save (Google Sheet sync me nahi) ---------- */
 var PHK='htp_v156_photos',pend={mr:[],bd:[]};
 function phAll(){return ls(PHK,{})}
-function phGet(key){return arr(phAll()[key])}
-function phAdd(key,list){var all=phAll();all[key]=arr(all[key]).concat(list).slice(-6);if(!lsSet(PHK,all)){toast('Photo save nahi ho paya (storage full).',4000);return false}return true}
+function phRecByKey(key){var i=String(key).indexOf(':'),tag=key.slice(0,i),id=key.slice(i+1),L=data[tag]||[];
+ for(var x=0;x<L.length;x++){var r=L[x];if(tag==='mr'?String(r.sr||'')===id:String(r.id||'')===id)return {tag:tag,rec:r}}return null}
+function phRecSet(key,fn){var h=phRecByKey(key);if(!h)return;h.rec.photos=fn(arr(h.rec.photos));try{persist(h.tag)}catch(e){}}
+/* v227: Drive link (record ke saath sync) + is phone ki local photos, dono milakar */
+function phGet(key){var loc=arr(phAll()[key]),h=phRecByKey(key),out=loc.slice();if(h)arr(h.rec.photos).forEach(function(v){if(out.indexOf(v)<0)out.push(v)});return out}
+var phBusy={};
+function phUpKey(key){
+ if(!window.mmsPhoto||!mmsPhoto.cfg())return;
+ arr(phAll()[key]).forEach(function(v){
+  if(!mmsPhoto.isLocal(v))return;var bk=key+'|'+v.length+'|'+v.slice(-30);if(phBusy[bk])return;phBusy[bk]=1;
+  mmsPhoto.upload(v,key.replace(/[^a-z0-9]/gi,'_')+'_'+Date.now()+'.jpg').then(function(id){
+   var a=phAll(),L=arr(a[key]),j=L.indexOf(v);if(j>=0){L[j]=id;a[key]=L;lsSet(PHK,a)}
+   phRecSet(key,function(x){return x.indexOf(id)<0?x.concat([id]).slice(-6):x});gs(1500);
+   try{if(window.empRenderList)window.empRenderList()}catch(e){}
+  }).catch(function(e){console.warn('photo up',e&&e.message)}).then(function(){delete phBusy[bk]})})}
+function phUpAll(){try{Object.keys(phAll()).forEach(phUpKey)}catch(e){}}
+window.addEventListener('online',function(){setTimeout(phUpAll,1500)});setTimeout(phUpAll,7000);setInterval(phUpAll,300000);
+function phAdd(key,list){var all=phAll();all[key]=arr(all[key]).concat(list).slice(-6);if(!lsSet(PHK,all)){toast('Photo save nahi ho paya (storage full).',4000);return false}setTimeout(function(){phUpKey(key)},300);return true}
 function phCount(key){return phGet(key).length}
 function compress(file,cb){
  var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var mx=900,w=im.width,h=im.height,k=Math.min(1,mx/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.6))};im.onerror=function(){cb('')};im.src=rd.result};rd.onerror=function(){cb('')};rd.readAsDataURL(file);
 }
 function viewPhotos(key,title){
  var L=phGet(key);if(!L.length)return toast('Is record ki koi photo nahi.');
- var m=modal('<h2>📷 '+E(title||'Photos')+'</h2><div style="display:grid;gap:8px">'+L.map(function(u,i){return '<div><img src="'+u+'" alt="photo '+(i+1)+'" style="width:100%;border-radius:10px;border:1px solid #cbd5e1"><div class="ac"><button type="button" class="x" data-d="'+i+'">🗑 Hatao</button></div></div>'}).join('')+'</div><div class="ac"><button type="button" class="g" data-x="1">Band karo</button></div>');
- m.addEventListener('click',function(e){var t=e.target;if(t.getAttribute('data-x')){closeMod();return}var d=t.getAttribute('data-d');if(d!==null){if(!confirm('Ye photo hatani hai?'))return;var all=phAll();all[key]=arr(all[key]).filter(function(_,i){return i!==+d});lsSet(PHK,all);closeMod();toast('Photo hata di.')}});
+ var m=modal('<h2>📷 '+E(title||'Photos')+'</h2><div style="display:grid;gap:8px">'+L.map(function(u,i){return '<div><img src="'+(window.mmsPhoto?mmsPhoto.src(u):u)+'" alt="photo '+(i+1)+'" style="width:100%;border-radius:10px;border:1px solid #cbd5e1"><div class="ac"><button type="button" class="x" data-d="'+i+'">🗑 Hatao</button></div></div>'}).join('')+'</div><div class="ac"><button type="button" class="g" data-x="1">Band karo</button></div>');
+ m.addEventListener('click',function(e){var t=e.target;if(t.getAttribute('data-x')){closeMod();return}var d=t.getAttribute('data-d');if(d!==null){if(!confirm('Ye photo hatani hai?'))return;var val=L[+d],all=phAll();all[key]=arr(all[key]).filter(function(x){return x!==val});lsSet(PHK,all);phRecSet(key,function(a){return a.filter(function(x){return x!==val})});gs(1500);closeMod();toast('Photo hata di.')}});
 }
 window.v156Photos={count:phCount,view:viewPhotos};
 function editKey(tag){try{var i=edit[tag];if(i===null||i===undefined)return '';var r=data[tag][i];return r?(tag==='mr'?'mr:'+(r.sr||''):'bd:'+(r.id||'')):''}catch(e){return ''}}
 function phWidget(tag,anchorId){
  var a=document.getElementById(anchorId);if(!a)return;var id='v156ph_'+tag;if(document.getElementById(id))return;
  var host=a.closest('.field')||a.parentNode;var d=document.createElement('div');d.className='v156ph';d.id=id;
- d.innerHTML='<b>📷 Photos</b> <small style="color:#64748b">(sirf is phone me save hoti hain)</small><br><label class="pb">📷 Photo lo / chuno<input type="file" accept="image/*" multiple style="display:none" aria-label="photo"></label><div class="th"></div>';
+ d.innerHTML='<b>📷 Photos</b> <small style="color:#64748b">(Drive URL set ho to sab mobile par dikhengi)</small><br><label class="pb">📷 Photo lo / chuno<input type="file" accept="image/*" multiple style="display:none" aria-label="photo"></label><div class="th"></div>';
  host.insertAdjacentElement('afterend',d);
  var th=$('.th',d);
  function draw(){var ek=editKey(tag),ex=ek?phGet(ek):[];
-  th.innerHTML=ex.map(function(u,i){return '<span><img src="'+u+'" alt="saved photo" data-v="'+ek+'"></span>'}).join('')+pend[tag].map(function(u,i){return '<span><img src="'+u+'" alt="nayi photo"><b class="rm" data-r="'+i+'">×</b></span>'}).join('')}
+  th.innerHTML=ex.map(function(u,i){return '<span><img src="'+(window.mmsPhoto?mmsPhoto.src(u):u)+'" alt="saved photo" data-v="'+ek+'"></span>'}).join('')+pend[tag].map(function(u,i){return '<span><img src="'+u+'" alt="nayi photo"><b class="rm" data-r="'+i+'">×</b></span>'}).join('')}
  d.__draw=draw;
  d.addEventListener('change',function(e){if(e.target.type!=='file')return;var fs=[].slice.call(e.target.files||[]).slice(0,4);e.target.value='';
   var left=fs.length;fs.forEach(function(f){compress(f,function(u){if(u)pend[tag].push(u);if(--left===0){pend[tag]=pend[tag].slice(-4);draw()}})})});
@@ -20366,6 +20586,7 @@ function wrapSave(name,tag,afterFn){
   try{
    var saved=data[tag].length>n0||(ei!==null&&ei!==undefined&&edit[tag]===null);
    if(saved){var rec=(ei!==null&&ei!==undefined)?data[tag][ei]:data[tag][data[tag].length-1];
+    if(rec&&before&&before.photos&&!rec.photos){rec.photos=before.photos;try{persist(tag)}catch(e){}}
     if(rec&&pend[tag].length){var key=tag==='mr'?'mr:'+(rec.sr||''):'bd:'+(rec.id||'');if(phAdd(key,pend[tag])){toast('📷 '+pend[tag].length+' photo save hui.');pend[tag]=[];var wd=document.getElementById('v156ph_'+tag);if(wd&&wd.__draw)wd.__draw()}}
     if(afterFn&&rec)afterFn(rec,before)}
   }catch(e){console.warn('v156 '+name,e)}
@@ -21995,6 +22216,66 @@ window.openEmpLoginList=function(){
 };
 /* Edit / Delete / Import ke baad login list bhi taaza ho */
 (function(){var o=window.empRenderList;if(typeof o!=='function'||o.__v211)return;var w=function(){var r=o.apply(this,arguments);try{render()}catch(e){}return r};w.__v211=1;window.empRenderList=w})();
+})();
+</script>
+<script>
+/* v228 PHOTO -> GOOGLE DRIVE (Code.gs v16 ke andar). Record me sirf "drive:<id>" link jata hai, isliye Google Sheet / sab mobile par pahunchta hai. */
+(function () {
+  /* v228: alag URL nahi - app ka wahi Google Sheet sync URL + login token (Code.gs v16 'photoUpload') */
+  function cfg() { try { var c = gsCfg(); return (c && c.url && mmsSrvToken()) ? c.url : ''; } catch (e) { return ''; } }
+  function src(v) { v = String(v || ''); var m = /^drive:(.+)$/.exec(v); return m ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(m[1]) + '&sz=w1200' : v; }
+  function link(v) { var m = /^drive:(.+)$/.exec(String(v || '')); return m ? 'https://drive.google.com/file/d/' + encodeURIComponent(m[1]) + '/view' : ''; }
+  function isLocal(v) { return /^data:image/.test(String(v || '')); }
+  function upload(dataUrl, name) {
+    return new Promise(function (res, rej) {
+      if (!cfg()) return rej(new Error('no url')); if (navigator.onLine === false) return rej(new Error('offline'));
+      var m = /^data:([^;]+);base64,(.*)$/.exec(String(dataUrl || '')); if (!m) return rej(new Error('bad data'));
+      mmsSrvCall('photoUpload', { name: name || ('htp_' + Date.now() + '.jpg'), mime: m[1], data: m[2] })
+        .then(function (j) { if (j && j.ok && j.id) res('drive:' + j.id); else rej(new Error((j && j.error) || 'upload fail')); })
+        .catch(rej);
+    });
+  }
+  function setup() {
+    if (!cfg()) { alert('Pehle Google Sheet sync (Configure URL / Token) karke login karo.'); return; }
+    var px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    upload(px, 'htp_test.png').then(function () { alert('✔ Photo Drive upload ready hai.'); })
+      .catch(function (e) { alert('Photo upload test fail: ' + (e && e.message) + '\nCode.gs v16 deploy (New version) kiya?'); });
+  }
+  window.mmsPhoto = { cfg: cfg, src: src, link: link, isLocal: isLocal, upload: upload, setup: setup };
+  /* HQ modules (AMC visit photo): data: photo ko Drive par bhejkar record me link rakho */
+  var busy = {};
+  window.hqPhotoUp = function (key) {
+    if (!cfg() || typeof HQ_CFG === 'undefined' || !HQ_CFG[key]) return;
+    HQ_CFG[key].fields.filter(function (f) { return f.t === 'image' && f.drive; }).forEach(function (fd) {
+      hqList(key).forEach(function (r) {
+        var v = r[fd.k]; if (!isLocal(v)) return; var bk = key + r.id + fd.k; if (busy[bk]) return; busy[bk] = 1;
+        upload(v, key + '_' + r.id + '.jpg').then(function (id) {
+          var cur = hqList(key).find(function (x) { return String(x.id) === String(r.id); });
+          if (cur && cur[fd.k] === v) { cur[fd.k] = id; persist(key); try { hqRender(key); } catch (e) { } }
+        }).catch(function (e) { console.warn('photo up', e && e.message); }).then(function () { delete busy[bk]; });
+      });
+    });
+  };
+  /* PM Check Sheet evidence: data: photo -> Drive, record me sirf link (Sheet par sync hota hai) */
+  var pmBusy = {};
+  window.pmPhotoUp = function () {
+    if (!cfg() || typeof data === 'undefined' || !Array.isArray(data.pm)) return;
+    data.pm.forEach(function (rec) {
+      (rec.entries || []).forEach(function (en, ei) {
+        (en.photos || []).forEach(function (v) {
+          if (!isLocal(v)) return; var bk = rec.id + '|' + ei + '|' + v.length + v.slice(-24); if (pmBusy[bk]) return; pmBusy[bk] = 1;
+          upload(v, 'PM_' + String(rec.id).replace(/[^A-Za-z0-9]/g, '') + '_' + (ei + 1) + '.jpg').then(function (id) {
+            var changed = false;
+            data.pm.forEach(function (r2) { if (r2.id !== rec.id) return; var e2 = (r2.entries || [])[ei]; if (!e2 || !e2.photos) return; var j = e2.photos.indexOf(v); if (j >= 0) { e2.photos[j] = id; changed = true; } });
+            if (changed) { persist('pm'); try { renderPMHistory(); } catch (e) { } }
+          }).catch(function (e) { console.warn('pm photo up', e && e.message); }).then(function () { delete pmBusy[bk]; });
+        });
+      });
+    });
+  };
+  try { var _sp = window.savePM; if (typeof _sp === 'function' && !_sp.__v228) { var _w = function () { var x = _sp.apply(this, arguments); setTimeout(window.pmPhotoUp, 1500); return x; }; _w.__v228 = 1; window.savePM = _w; } } catch (e) { }
+  function all() { try { window.hqPhotoUp('amcLog'); } catch (e) { } try { window.pmPhotoUp(); } catch (e) { } }
+  window.addEventListener('online', function () { setTimeout(all, 1500); }); setTimeout(all, 8000); setInterval(all, 300000);
 })();
 </script>
 </body>
