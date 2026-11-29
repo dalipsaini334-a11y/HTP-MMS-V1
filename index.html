@@ -1835,6 +1835,8 @@ function persistPMWithEvidence(){
 function f(id){return document.getElementById(id).value}
 function setv(id,v){document.getElementById(id).value=v??''}
 function num(v){let n=Number(v);return Number.isFinite(n)?n:0}
+/* v231: local (device) date -> YYYY-MM-DD. toISOString() UTC deta hai: India me raat 12-5:30 baje ya local-midnight Date par ek din peeche aa jata tha */
+function __ymdL(d){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 function esc(s){return String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
 
 /* ================= UNIT OF MEASUREMENT (UoM) - har quantity wale module ke liye ================= */
@@ -1948,7 +1950,7 @@ function tcChecks(i){
 function tcChecksHtml(i){let r=data.tc[i],u=tcUse(r),cl={bad:'#b91c1c',warn:'#b45309',ok:'#15803d'},bg={bad:'#fee2e2',warn:'#fef3c7',ok:'#dcfce7'};
   return '<small style="color:#475569">'+esc(u||'—')+' • '+esc(tcMetal(r))+(r.exp?' • '+esc(r.exp):'')+(tcAttrTxt(i,r)?' • '+esc(tcAttrTxt(i,r)):'')+'</small><br>'+tcChecks(i).map(x=>'<span style="display:inline-block;margin:2px 2px 0 0;padding:1px 6px;border-radius:10px;font-size:10px;font-weight:700;color:'+cl[x.c]+';background:'+bg[x.c]+'">'+esc(x.t)+'</span>').join('');}
 function tcAuditReport(){
-  let a=data.tc||[],td=new Date().toISOString().slice(0,10),cnt={Overdue:0,'Due Soon':0,Planned:0},issues=0;
+  let a=data.tc||[],td=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),cnt={Overdue:0,'Due Soon':0,Planned:0},issues=0;
   let reg=a.map((r,i)=>{let st=tcEffStatus(r),ch=tcChecks(i);cnt[st]=(cnt[st]||0)+1;ch.forEach(x=>{if(x.c!=='ok')issues++;});let age=tcAgeM(r);
     return '<tr><td>'+esc(r.sno)+'</td><td>'+esc(r.furnace||'')+'</td><td style="text-align:left">'+esc(r.loc||'')+'<br><i>'+esc(tcUse(r)||'—')+'</i>'+(tcAttrTxt(i,r)?'<br>'+esc(tcAttrTxt(i,r)):'')+'</td><td>'+esc(r.type||'')+'<br>'+esc(tcMetal(r))+(r.exp?' / '+esc(r.exp):'')+'</td><td>'+esc(r.srid||'')+'</td><td>'+esc(r.freq||'')+'</td><td>'+esc(fmtDate(r.inst))+(age!==null?'<br>('+age+' m)':'')+'</td><td>'+esc(r.due||'')+'</td><td><b>'+esc(st)+'</b></td><td>'+(r.certNo?esc(r.certNo)+(r.certDate?'<br>'+esc(fmtDate(r.certDate)):'')+(r.calLab?'<br>'+esc(r.calLab):''):'—')+'</td><td style="text-align:left">'+ch.map(x=>(x.c==='ok'?'&#10003; ':'&#9888; ')+esc(x.t)).join('<br>')+'</td></tr>';}).join('');
   let hist=[];a.forEach(r=>(r.history||[]).forEach(x=>hist.push(Object.assign({furnace:r.furnace,loc:r.loc},x))));hist.sort((x,y)=>String(y.date||'').localeCompare(String(x.date||'')));
@@ -1967,7 +1969,7 @@ function applyThermocoupleReplacement(tcId,replaceDateStr,newSrid,note,extra){
   extra=extra||{};
   if(!tcId)return false;
   let r=data.tc.find(x=>sameId(x.id,tcId));if(!r)return false;   // pehle === tha: select ki string id aur number id match nahi hoti thi, replacement lagti hi nahi thi
-  let d=replaceDateStr||new Date().toISOString().slice(0,10);
+  let d=replaceDateStr||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   if(!Array.isArray(r.history))r.history=[];
   r.history.push({date:d,oldInst:r.inst||'',oldSrid:r.srid||'',oldDue:r.due||'',newSrid:newSrid||r.srid||'',note:note||'',reason:extra.reason||'',oldCertNo:r.certNo||'',oldCertDate:r.certDate||'',newCertNo:extra.certNo||'',newCertDate:extra.certDate||'',tech:extra.tech||'',appr:extra.appr||'',needAppr:!String(extra.appr||'').trim(),preparedUser:((mmsSession()||{}).u||''),at:new Date().toISOString()});
   r.certNo=extra.certNo||'';r.certDate=extra.certDate||'';   // naye thermocouple ka certificate (purana History me chala gaya)
@@ -2294,7 +2296,7 @@ function historyFromPM(r){
   if(!parts.length&&!existing)return null;
   const mm=machineMasterInfo(r.machineNo);
   const row={id:existing?.id||('MH-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),sourceSr:key,machineNo:r.machineNo||'',machine:mm?mm.machineName:(r.template||existing?.machine||''),year:existing?.year||mm?.manufacturingYear||'',make:mm?mm.make:(existing?.make||''),
-    date:r.date||new Date().toISOString().slice(0,10),reason:'Preventive Maintenance (PM Check Sheet) - '+(r.template||'')+((r.dateTo&&r.dateTo>r.date)?' [till '+fmtDate(r.dateTo)+']':''),attendedBy:r.checkedBy||existing?.attendedBy||'Maintenance Team',
+    date:r.date||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),reason:'Preventive Maintenance (PM Check Sheet) - '+(r.template||'')+((r.dateTo&&r.dateTo>r.date)?' [till '+fmtDate(r.dateTo)+']':''),attendedBy:r.checkedBy||existing?.attendedBy||'Maintenance Team',
     action:'PM carried out'+(r.partial?' (partial)':'')+(String(r.verifiedBy||'').trim()?' - Verified by '+r.verifiedBy:' - verification pending'),verifiedBy:r.verifiedBy||'',spares:parts.length?parts.join('; '):'None',bdHours:'',cost:(spPartsCost(((r.entries||[])[0]||{}).spareUsed||[])||(existing?.cost??0)),auto:true,updatedAt:new Date().toISOString()};
   if(existing){Object.assign(existing,row);return existing}
   data.mh.push(row);return row;
@@ -2354,7 +2356,7 @@ function breakdownMachineChanged(){
  let m=MACHINE_MASTER.find(x=>x.machineNumber===no);
  if(m) setv('bd_section',m.department);
 }
-function initBreakdown(){let s=document.getElementById('bd_month');if(!s)return;s.innerHTML=BD_MONTHS.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');let now=new Date();let label=monthLabelFromDate(now);s.value=BD_MONTHS.includes(label) ? label : BD_MONTHS[0];populateBreakdownMachineDropdown();populateBDSpareSelect();populateBDTCSelect();if(!f('bd_date'))setv('bd_date',new Date().toISOString().slice(0,10));renderBreakdown();renderMTTR()}
+function initBreakdown(){let s=document.getElementById('bd_month');if(!s)return;s.innerHTML=BD_MONTHS.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');let now=new Date();let label=monthLabelFromDate(now);s.value=BD_MONTHS.includes(label) ? label : BD_MONTHS[0];populateBreakdownMachineDropdown();populateBDSpareSelect();populateBDTCSelect();if(!f('bd_date'))setv('bd_date',new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));renderBreakdown();renderMTTR()}
 function saveBreakdown(){
  if(!mmsGuardSave('bd'))return;
  let old=edit.bd!==null?data.bd[edit.bd]:null;let mn=f('bd_machine');let mm=MACHINE_MASTER.find(x=>x.machineNumber===mn);
@@ -2399,8 +2401,8 @@ function historyFromBreakdown(r){
    id:existing?.id||('MH-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),
    sourceSr:sourceKey,machineNo:r.machineNumber||'',machine:mm?mm.machineName:(r.machine||existing?.machine||''),
    year:existing?.year||'',make:mm?mm.make:(existing?.make||''),
-   date:r.date||new Date().toISOString().slice(0,10),reason:r.reason||'Breakdown',attendedBy:r.attended||existing?.attendedBy||'Team',
-   action:r.action||existing?.action||'Resolved',spares:(function(){const b=String(r.spare||'').trim(),t=tcReplacedText(r.tcReplaced);return t?((b&&!/^none$/i.test(b)?b+'; ':'')+t):(b||'None')})(),bdHours:num(r.hours).toFixed(2),cost:(num(r.spareCost)>0?num(r.spareCost):(existing?.cost??0)),
+   date:r.date||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),reason:r.reason||'Breakdown',attendedBy:r.attended||existing?.attendedBy||'Team',
+   action:r.action||existing?.action||'Resolved',spares:(function(){const b=String(r.spare||'').trim(),t=tcReplacedText(r.tcReplaced);return t?((b&&!/^none$/i.test(b)?b+'; ':'')+t):(b||'None')})(),bdHours:num(r.hours).toFixed(2),cost:(bdSpareCostOf(r)>0?bdSpareCostOf(r):(existing?.cost??0)),
    auto:true,updatedAt:new Date().toISOString()
  };
  if(existing){Object.assign(existing,row);return existing;}
@@ -2435,8 +2437,8 @@ function syncBreakdownFromMaintenance(r){
   return true;
 }
 
-function clearBreakdown(){edit.bd=null;let btn=document.getElementById('bdSaveBtn');if(btn)btn.textContent='Save Breakdown';populateBreakdownMachineDropdown();let ids=['bd_machine','bd_reason','bd_type','bd_section','bd_from','bd_to','bd_hours','bd_action','bd_spare','bd_qty','bd_unit_price','bd_total_cost','bd_attended','bd_rca','bd_prev'];ids.forEach(id=>setv(id,''));setv('bd_type','E/M');setv('bd_section','HT');setv('bd_status','OK');setv('bd_date',new Date().toISOString().slice(0,10));populateBDSpareSelect('');populateBDTCSelect();setv('bd_tc_select','')}
-function renderBreakdown(){let label=f('bd_month')||monthLabelFromDate(new Date()), ym=new Date(label+' 1').getFullYear(), mm=new Date(label+' 1').getMonth()+1;let a=data.bd.filter(r=>{let d=new Date((r.date||'')+'T00:00:00');return !isNaN(d)&&d.getFullYear()===ym&&d.getMonth()+1===mm}).sort((x,y)=>(x.date||'').localeCompare(y.date||''));let total=a.reduce((s,r)=>s+num(r.hours),0);setText('bd_sum_hours',total.toFixed(2));setText('bd_sum_count',a.length);document.getElementById('bdBody').innerHTML=a.map((r,i)=>{let idx=data.bd.indexOf(r);return `<tr><td>${i+1}</td><td>${esc(fmtDate(r.date))}</td><td>${esc(r.machine)}</td><td>${esc(r.reason)}</td><td>${esc(r.type)}</td><td>${esc(r.section)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${num(r.hours).toFixed(2)}</td><td>${esc(r.action)}</td><td>${esc(r.rca||'')}</td><td>${esc(r.prevAction||'')}</td><td>${esc(r.spare)}</td><td>${esc(r.qty)}</td><td>${esc(bdMoney(bdUnitPriceOf(r)))}</td><td>${esc(bdMoney(bdSpareCostOf(r)))}</td><td>${esc(r.attended)}</td><td>${esc(r.status)}</td><td><button class="secondary" onclick="editBreakdown(${idx})">Edit</button> <button class="danger" onclick="deleteBreakdown(${idx})">Delete</button></td></tr>`}).join('')}
+function clearBreakdown(){edit.bd=null;let btn=document.getElementById('bdSaveBtn');if(btn)btn.textContent='Save Breakdown';populateBreakdownMachineDropdown();let ids=['bd_machine','bd_reason','bd_type','bd_section','bd_from','bd_to','bd_hours','bd_action','bd_spare','bd_qty','bd_unit_price','bd_total_cost','bd_attended','bd_rca','bd_prev'];ids.forEach(id=>setv(id,''));setv('bd_type','E/M');setv('bd_section','HT');setv('bd_status','OK');setv('bd_date',new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));populateBDSpareSelect('');populateBDTCSelect();setv('bd_tc_select','')}
+function renderBreakdown(){let label=f('bd_month')||monthLabelFromDate(new Date()), ym=new Date(label+' 1').getFullYear(), mm=new Date(label+' 1').getMonth()+1;let a=data.bd.filter(r=>{let d=new Date((r.date||'')+'T00:00:00');return !isNaN(d)&&d.getFullYear()===ym&&d.getMonth()+1===mm}).sort((x,y)=>(x.date||'').localeCompare(y.date||''));let total=a.reduce((s,r)=>s+num(r.hours),0);setText('bd_sum_hours',total.toFixed(2));setText('bd_sum_count',a.length);document.getElementById('bdBody').innerHTML=a.map((r,i)=>{let idx=data.bd.indexOf(r);return `<tr><td>${i+1}</td><td>${esc(fmtDate(r.date))}</td><td>${esc(r.machine)}</td><td>${esc(r.reason)}</td><td>${esc(r.type)}</td><td>${esc(r.section)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${num(r.hours).toFixed(2)}</td><td>${esc(r.action)}</td><td>${esc(r.rca||'')}</td><td>${esc(r.prevAction||'')}</td><td>${esc(r.spare)}</td><td>${esc(r.qty)}</td><td>${esc(bdPriceDisp(r))}</td><td>${esc(bdMoney(bdSpareCostOf(r)))}</td><td>${esc(r.attended)}</td><td>${esc(r.status)}</td><td><button class="secondary" onclick="editBreakdown(${idx})">Edit</button> <button class="danger" onclick="deleteBreakdown(${idx})">Delete</button></td></tr>`}).join('')}
 function editBreakdown(i){if(!mmsGuardEdit('bd'))return;let r=data.bd[i];if(!r)return;edit.bd=i;populateBreakdownMachineDropdown();let machineNo=r.machineNumber||MACHINE_MASTER.find(m=>r.machine===m.machineNumber||r.machine===m.machineName||String(r.machine||'').startsWith(m.machineNumber+' — '))?.machineNumber||'';setv('bd_date',r.date);setv('bd_machine',machineNo);setv('bd_reason',r.reason);setv('bd_type',r.type||'E/M');setv('bd_section',r.section||'HT');setv('bd_from',r.from);setv('bd_to',r.to);setv('bd_hours',num(r.hours).toFixed(2));setv('bd_action',r.action);setv('bd_rca',r.rca||'');setv('bd_prev',r.prevAction||'');setv('bd_qty',r.qty);populateBDSpareSelect(r.spareLink||'');setv('bd_spare_select',r.spareLink||'');setv('bd_spare',r.spare||'');if(r.spareLink)bdSpareSelectPicked();setv('bd_unit_price',(r.unitPrice!==undefined&&r.unitPrice!==''&&r.unitPrice!==null)?r.unitPrice:(spMasterPrice({spareLink:r.spareLink})||''));{const __pe=document.getElementById('bd_unit_price');if(__pe)__pe.dataset.manual='1'}bdCostRecalc();setv('bd_attended',r.attended);setv('bd_status',r.status||'OK');document.getElementById('bdSaveBtn').textContent='Update Breakdown';document.getElementById('bd').scrollIntoView({behavior:'smooth'});}
 function deleteBreakdown(i){
  if(!mmsGuardDelete('bd'))return;let r=data.bd[i];if(!r)return;if(!confirm('Delete this breakdown entry?\n\n'+DELETE_NOTE.bd))return;const link=String(r.spareLink||'');const qty=Math.max(0,num(r.qty)||0);if(link&&qty){const [kind,...rest]=link.split(':');const id=rest.join(':');if(kind==='spares'){restoreInventoryQty(data.spares,id,qty);const c=findById(data.spares,id);const critical=c?criticalMatchForSpare(c):null;if(critical)restoreCriticalAvail(critical.id,qty);persist('spares');persist('critical');renderSparePartsTable();renderCriticalTable();}else if(kind==='critical'){restoreCriticalAvail(id,qty);persist('critical');renderCriticalTable();}}data.bd.splice(i,1);persist('bd');if(edit.bd===i)edit.bd=null;renderBreakdown();renderMTTR();renderDashboard();alert('Breakdown entry deleted successfully. Spare stock restored automatically.');try{if(typeof cascadeAfterDelete==='function')cascadeAfterDelete('bd',r)}catch(e){console.warn('cascade',e)}}
@@ -2613,7 +2615,7 @@ function renderMTTRCore(){if(!mttrEditMode)mttrLoad();initMTTRYears();try{mttrRe
  document.getElementById('mttrBody').innerHTML=rows.map(row=>`<tr><td class="label">${row[0]}</td>${row[1].map(v=>`<td>${v}</td>`).join('')}<td>${row[2]}</td></tr>`).join('');
  mttrDrawCharts({mttr:'mttrChartMttr',pct:'mttrChartPct',mtbf:'mttrChartMtbf'},a)}
 function drawTrend(id,vals,ylabel,lbls){let svg=document.getElementById(id);if(!svg)return;let W=700,H=250,p=35,bottom=H-p,top=p,max=Math.max(1,...vals.filter(v=>Number.isFinite(v)))*1.15,slot=(W-2*p)/vals.length,bw=Math.min(34,slot*0.58);let bars=vals.map((v,i)=>{if(!Number.isFinite(v))return '';let h=(v/max)*(H-2*p),x=p+i*slot+(slot-bw)/2,y=bottom-h;return `<rect x=\"${x}\" y=\"${y}\" width=\"${bw}\" height=\"${h}\" fill=\"#4f81bd\"/><text x=\"${x+bw/2}\" y=\"${Math.max(12,y-5)}\" text-anchor=\"middle\" font-size=\"9\">${Number(v).toFixed(1)}</text>`}).join('');let labels=vals.map((v,i)=>`<text x=\"${p+i*slot+slot/2}\" y=\"${H-10}\" text-anchor=\"middle\" font-size=\"10\">${lbls&&lbls[i]!==undefined?esc(lbls[i]):(i<12?BD_MONTHS[i].slice(0,3).toUpperCase():'TARGET')}</text>`).join('');svg.innerHTML=`<line x1=\"${p}\" y1=\"${bottom}\" x2=\"${W-p}\" y2=\"${bottom}\" stroke=\"#000\"/><line x1=\"${p}\" y1=\"${top}\" x2=\"${p}\" y2=\"${bottom}\" stroke=\"#000\"/>${bars}${labels}<text x=\"8\" y=\"${p}\" font-size=\"10\">${esc(ylabel)}</text>`}
-function printBreakdownMonth(){let label=f('bd_month')||monthLabelFromDate(new Date()),d=new Date(label+' 1'),y=d.getFullYear(),m=d.getMonth()+1,a=data.bd.filter(r=>{let x=new Date((r.date||'')+'T00:00:00');return !isNaN(x)&&x.getFullYear()===y&&x.getMonth()+1===m}).sort((x,y)=>(x.date||'').localeCompare(y.date||''));let total=a.reduce((s,r)=>s+num(r.hours),0);document.getElementById('breakdownPrintPages').innerHTML=`<div class="breakdown-print-page"><div class="bd-print-title"><img src="${APP_LOGO}" style="width:18mm;height:14mm;object-fit:contain;vertical-align:middle;margin-right:5mm">DAILY BREAKDOWN REGISTER</div><div class="bd-print-unit"><div>Unit- 7</div><div>MONTH :- ${esc(label)}</div></div><table class="bd-print-table"><colgroup>${Array.from({length:16},()=>'<col>').join('')}</colgroup><thead><tr><th>S.no</th><th>Date</th><th>Machine Detail</th><th>Breakdown Reason</th><th>B/D Type<br>(E/M)</th><th>Department/ Section</th><th colspan="3">Breakdown Time</th><th>Action Taken</th><th colspan="4">Spare Part Detail</th><th>Attended By</th><th>Status</th></tr><tr><th></th><th></th><th></th><th></th><th></th><th></th><th>From</th><th>To</th><th>Breakdown Hours</th><th></th><th>Spare Parts Used</th><th>Qty</th><th>Unit Price (₹)</th><th>Cost (₹)</th><th></th><th></th></tr></thead><tbody>${a.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(fmtDate(r.date))}</td><td>${esc(r.machine)}</td><td>${esc(r.reason)}</td><td>${esc(r.type)}</td><td>${esc(r.section)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${num(r.hours).toFixed(2)}</td><td>${esc(r.action)}</td><td>${esc(r.spare)}</td><td>${esc(r.qty)}</td><td>${esc(bdMoney(bdUnitPriceOf(r)))}</td><td>${esc(bdMoney(bdSpareCostOf(r)))}</td><td>${esc(r.attended)}</td><td>${esc(r.status)}</td></tr>`).join('')}</tbody></table><div class="bd-print-total">TOTAL TIME: ${total.toFixed(2)} HRS${a.reduce((s,r)=>s+bdSpareCostOf(r),0)>0?' &nbsp;|&nbsp; TOTAL SPARE COST: '+esc(spInr(spR2(a.reduce((s,r)=>s+bdSpareCostOf(r),0)))):''}</div><div class="bd-print-footer">FMT-MNT-08, Rev.-00, Date- 18.07.2014</div></div>`;document.body.classList.add('print-breakdown');window.print();setTimeout(()=>document.body.classList.remove('print-breakdown'),500)}
+function printBreakdownMonth(){let label=f('bd_month')||monthLabelFromDate(new Date()),d=new Date(label+' 1'),y=d.getFullYear(),m=d.getMonth()+1,a=data.bd.filter(r=>{let x=new Date((r.date||'')+'T00:00:00');return !isNaN(x)&&x.getFullYear()===y&&x.getMonth()+1===m}).sort((x,y)=>(x.date||'').localeCompare(y.date||''));let total=a.reduce((s,r)=>s+num(r.hours),0);document.getElementById('breakdownPrintPages').innerHTML=`<div class="breakdown-print-page"><div class="bd-print-title"><img src="${APP_LOGO}" style="width:18mm;height:14mm;object-fit:contain;vertical-align:middle;margin-right:5mm">DAILY BREAKDOWN REGISTER</div><div class="bd-print-unit"><div>Unit- 7</div><div>MONTH :- ${esc(label)}</div></div><table class="bd-print-table"><colgroup>${Array.from({length:16},()=>'<col>').join('')}</colgroup><thead><tr><th>S.no</th><th>Date</th><th>Machine Detail</th><th>Breakdown Reason</th><th>B/D Type<br>(E/M)</th><th>Department/ Section</th><th colspan="3">Breakdown Time</th><th>Action Taken</th><th colspan="4">Spare Part Detail</th><th>Attended By</th><th>Status</th></tr><tr><th></th><th></th><th></th><th></th><th></th><th></th><th>From</th><th>To</th><th>Breakdown Hours</th><th></th><th>Spare Parts Used</th><th>Qty</th><th>Unit Price (₹)</th><th>Cost (₹)</th><th></th><th></th></tr></thead><tbody>${a.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(fmtDate(r.date))}</td><td>${esc(r.machine)}</td><td>${esc(r.reason)}</td><td>${esc(r.type)}</td><td>${esc(r.section)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${num(r.hours).toFixed(2)}</td><td>${esc(r.action)}</td><td>${esc(r.spare)}</td><td>${esc(r.qty)}</td><td>${esc(bdPriceDisp(r))}</td><td>${esc(bdMoney(bdSpareCostOf(r)))}</td><td>${esc(r.attended)}</td><td>${esc(r.status)}</td></tr>`).join('')}</tbody></table><div class="bd-print-total">TOTAL TIME: ${total.toFixed(2)} HRS${a.reduce((s,r)=>s+bdSpareCostOf(r),0)>0?' &nbsp;|&nbsp; TOTAL SPARE COST: '+esc(spInr(spR2(a.reduce((s,r)=>s+bdSpareCostOf(r),0)))):''}</div><div class="bd-print-footer">FMT-MNT-08, Rev.-00, Date- 18.07.2014</div></div>`;document.body.classList.add('print-breakdown');window.print();setTimeout(()=>document.body.classList.remove('print-breakdown'),500)}
 function printMTTRReport(){
  const a=mttrStats();
  const row=(label,fn,target='')=>`<tr><td class="label">${label}</td>${a.map(x=>`<td>${mttrBlank(x)?'':fn(x)}</td>`).join('')}<td>${target}</td></tr>`;
@@ -2870,7 +2872,7 @@ function renderCalibrationTable(){
 // Instrument calibrate ho gaya: nayi Cali. Date + (certificate no.) -> Due Date khud agli, purani date History me
 function calMarkDone(i){
   if(!mmsGuardEdit('cal'))return;let r=data.cal[i];if(!r)return;
-  let d=prompt('Calibration kab hua? (YYYY-MM-DD)',new Date().toISOString().slice(0,10));if(d===null)return;
+  let d=prompt('Calibration kab hua? (YYYY-MM-DD)',new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));if(d===null)return;
   d=d.trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return alert('Date format YYYY-MM-DD me likho (jaise 2026-10-31).');
   let cert=prompt('Calibration Certificate No. (required):','');if(cert===null)return;if(!cert.trim())return alert('Certificate No. is required (audit traceability).');
   let lab=prompt('Calibration Lab ka naam (NABL ho to likho: jaise Tempsens - NABL):',r.lab||'');if(lab===null)return;
@@ -3152,7 +3154,7 @@ function clearPF(){
   setv('pf_time',getLiveTimeString());
   setv('pf_status','');
   edit.pf=null;
-  setv('pf_date',new Date().toISOString().slice(0,10));
+  setv('pf_date',new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));
 }
 function editPF(i){if(!mmsGuardEdit('pf'))return;
   const r=data.pf[i];
@@ -3211,7 +3213,7 @@ function clearPC(){
   ['pc_date','pc_dg1stock','pc_dg2stock','pc_drum','pc_stock','pc_addstock','pc_from','pc_to','pc_c1','pc_c2','pc_sign'].forEach(id=>setv(id,''));
   setv('pc_time',getLiveTimeString());
   edit.pc=null;
-  const today=new Date().toISOString().slice(0,10);
+  const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   setv('pc_date',today);
   ['pc_dg1stock','pc_dg2stock','pc_drum'].forEach(id=>{const e=document.getElementById(id); if(e) delete e.dataset.man;});
   pcSyncBtn();pcAutoFill();pcStockCalc();
@@ -3806,7 +3808,7 @@ function initPM(){const keepSnap=pmKeepSnap();try{pmFillPlanMonthSelect();}catch
  let s=document.getElementById('pm_machine_no');const _mv=s.value;
  s.innerHTML='<option value="">Select Machine</option>'+MACHINE_MASTER.map(m=>`<option value="${esc(m.machineNumber)}">${esc(m.machineNumber)} — ${esc(m.machineName)}</option>`).join('');
  if(_mv&&[...s.options].some(o=>o.value===_mv))s.value=_mv;
- if(!f('pm_date'))setv('pm_date',new Date().toISOString().slice(0,10));
+ if(!f('pm_date'))setv('pm_date',new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));
  populatePMTCSelect();
  PM_IN_INIT=true;try{loadPMTemplate();}finally{PM_IN_INIT=false;}pmKeepRestore(keepSnap); renderPMHistory();
 }
@@ -3932,7 +3934,11 @@ function bdQtyInput(){const pe=document.getElementById('bd_unit_price'),sel=f('b
 function bdPriceInput(){const pe=document.getElementById('bd_unit_price');if(pe)pe.dataset.manual='1';bdCostRecalc()}
 function bdCostRecalc(){const t=spR2(spQtyNum(f('bd_qty'))*num(f('bd_unit_price')));setv('bd_total_cost',t>0?t.toFixed(2):'')}
 function bdUnitPriceOf(r){return (r&&(r.spare||r.spareLink))?spUnitPriceOf({unitPrice:r.unitPrice,spareLink:r.spareLink,desc:r.spare}):0}
-function bdSpareCostOf(r){if(!r)return 0;if(r.spareCost!==undefined&&r.spareCost!==''&&r.spareCost!==null&&num(r.spareCost)>0)return num(r.spareCost);return spR2(spQtyNum(r.qty)*bdUnitPriceOf(r))}
+/* v230: ek breakdown me kai spare ho sakte hain - spare text ("... (Qty: 2 Nos × ₹447.18 = ₹894.36), ...") se har part ka price/cost nikalo */
+function bdPartsOf(r){const out=[];if(!r||!r.spare)return out;const re=/\(Qty:[^)]*?×\s*₹\s*([\d,]+(?:\.\d+)?)\s*=\s*₹\s*([\d,]+(?:\.\d+)?)\s*\)/g;let m;const s=String(r.spare);while((m=re.exec(s))){out.push({p:parseFloat(m[1].replace(/,/g,'')),t:parseFloat(m[2].replace(/,/g,''))})}return out}
+function bdPriceRaw(r){const P=bdPartsOf(r);if(P.length)return P.map(function(x){return x.p}).join(', ');const v=bdUnitPriceOf(r);return v>0?v:''}
+function bdPriceDisp(r){const P=bdPartsOf(r);if(P.length)return P.map(function(x){return spInr(x.p)}).join(', ');return bdMoney(bdUnitPriceOf(r))}
+function bdSpareCostOf(r){if(!r)return 0;{const P=bdPartsOf(r);if(P.length)return spR2(P.reduce(function(s,x){return s+x.t},0))}if(r.spareCost!==undefined&&r.spareCost!==''&&r.spareCost!==null&&num(r.spareCost)>0)return num(r.spareCost);return spR2(spQtyNum(r.qty)*bdUnitPriceOf(r))}
 function bdMoney(n){return n>0?spInr(n):''}
 /* ===== Machine-wise maintenance cost: MR + Breakdown + PM + Maint&Utility + manual History (auto History rows double count na ho) ===== */
 function spMachineCostMap(inPer){
@@ -4111,7 +4117,7 @@ function savePM(){
 }
 function pmFillPlanMonthSelect(){const el=document.getElementById('pm_plan_month');if(!el)return;const cur=el.value;el.innerHTML='<option value="">Auto (month of Done Date)</option>'+PMPLAN_MONTHS.map(x=>'<option>'+x+'</option>').join('');el.value=cur;}
 function loadPMRecord(i){let r=data.pm[i];if(!r)return;edit.pm=i;setv('pm_template',r.template);setv('pm_machine_no',r.machineNo);setv('pm_start',r.start);setv('pm_end',r.end);setv('pm_date',r.date);setv('pm_date_to',r.dateTo||'');setv('pm_checked_by',r.checkedBy);pmFillPlanMonthSelect();setv('pm_verified_by',r.verifiedBy);setv('pm_plan_month',r.planMonth||'');setv('pm_remark',r.remark||'');setv('pm_action',r.action||'');setv('pm_action_target',r.actionTarget||'');setv('pm_action_status',r.actionStatus||'Open');window.__pmLoadedEntries=r.entries||[];renderPMRows(r.checklistRows||PM_CHECKLISTS[r.template]?.rows||[]);let trs=[...document.querySelectorAll('#pmBody tr')];(r.entries||[]).forEach((e,j)=>{if(!trs[j])return;trs[j].querySelector('.pm-obs').value=e.observation||'';trs[j].querySelector('.pm-work').value=e.workDone||'';trs[j].querySelector('.pm-rem').value=e.remark||'';trs[j].__evidence=Array.isArray(e.photos)?e.photos.slice():Array.isArray(e.evidence)?e.evidence.slice():[];pmRenderEvidenceCell(trs[j],j)});try{pmTcClearExtra();setv('pm_tc_select','');pmTcShowDone(r)}catch(e){}document.getElementById('pm').scrollIntoView({behavior:'smooth'});}
-function clearPM(){PM_DIRTY=false;edit.pm=null;setv('pm_start','');setv('pm_end','');setv('pm_checked_by',(mmsSession()||{}).u||'');setv('pm_verified_by','');pmFillPlanMonthSelect();setv('pm_remark','');setv('pm_plan_month','');setv('pm_action','');setv('pm_action_target','');setv('pm_action_status','Open');setv('pm_date',new Date().toISOString().slice(0,10));setv('pm_date_to','');setv('pm_machine_no','');setv('pm_tc_select','');pmTcClearExtra();renderPMGlobalSpares([]);loadPMTemplate();}
+function clearPM(){PM_DIRTY=false;edit.pm=null;setv('pm_start','');setv('pm_end','');setv('pm_checked_by',(mmsSession()||{}).u||'');setv('pm_verified_by','');pmFillPlanMonthSelect();setv('pm_remark','');setv('pm_plan_month','');setv('pm_action','');setv('pm_action_target','');setv('pm_action_status','Open');setv('pm_date',new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));setv('pm_date_to','');setv('pm_machine_no','');setv('pm_tc_select','');pmTcClearExtra();renderPMGlobalSpares([]);loadPMTemplate();}
 function pmDateText(r){r=r||{};return fmtDate(r.date)+((r.dateTo&&r.dateTo>r.date)?' to '+fmtDate(r.dateTo):'')}
 function renderPMHistory(){let b=document.getElementById('pmHistoryBody');if(!b)return;let a=[...data.pm].sort((x,y)=>(y.date||'').localeCompare(x.date||''));b.innerHTML=a.map(r=>{let i=data.pm.indexOf(r);return `<tr><td>${esc(pmDateText(r))}</td><td>${esc(r.template)}</td><td>${esc(r.machineNo||'')}</td><td>${esc(r.start||'')}</td><td>${esc(r.end||'')}</td><td>${esc(r.checkedBy||'')}</td><td>${esc(r.verifiedBy||'')}</td><td><div class="editbar"><button class="secondary" onclick="loadPMRecord(${i})">Edit</button><button class="secondary" onclick="printPM(${i})">Print</button><button class="danger" onclick="delRow('pm',${i})">Delete</button></div></td></tr>`}).join('');}
 function printPM(index){
@@ -4370,7 +4376,7 @@ function historyFromMaintenance(r){
  let row={
    id:existing?.id||('MH-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),
    sourceSr:r.sr||'',machineNo:r.machineNo||'',machine:r.machine||'',year:r.manufacturingYear||existing?.year||'',make:r.make||'',
-   date:r.mdate||r.pdate||new Date().toISOString().slice(0,10),reason:r.problem||'Maintenance Request',attendedBy:r.recvBy||r.reqBy||'Team',action:r.action||r.observation||'Resolved',spares:r.spare||'None',bdHours:r.duration||'01:00',cost:((r.maintCost!==''&&r.maintCost!=null&&num(r.maintCost)>0)?r.maintCost:(spPartsCost(r.spareParts)||(r.maintCost??existing?.cost??0))),
+   date:r.mdate||r.pdate||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),reason:r.problem||'Maintenance Request',attendedBy:r.recvBy||r.reqBy||'Team',action:r.action||r.observation||'Resolved',spares:r.spare||'None',bdHours:r.duration||'01:00',cost:((r.maintCost!==''&&r.maintCost!=null&&num(r.maintCost)>0)?r.maintCost:(spPartsCost(r.spareParts)||(r.maintCost??existing?.cost??0))),
    auto:true,updatedAt:new Date().toISOString()
  };
  if(existing){Object.assign(existing,row);return existing;}
@@ -4392,7 +4398,7 @@ function populateHistoryMachineDropdown() {
 }
 function historyMachineChanged(){let m=machineMasterInfo(f('mh_machine_no'));if(m){setv('mh_machine',m.machineName);setv('mh_make',m.make);let auto=data.mh.filter(x=>x.machineNo===m.machineNumber).sort((a,b)=>(a.date||'').localeCompare(b.date||''));if(auto.length&&!f('mh_date'))loadHistoryForm(data.mh.indexOf(auto[auto.length-1]));}else{setv('mh_machine','');setv('mh_make','');}}
 function loadHistoryForm(i){let r=data.mh[i];if(!r)return;edit.mh=i;setv('mh_machine_no',r.machineNo);setv('mh_machine',r.machine);setv('mh_year',r.year);setv('mh_make',r.make);setv('mh_date',r.date);setv('mh_attended_by',r.attendedBy);setv('mh_reason',r.reason);setv('mh_action',r.action);setv('mh_spares',r.spares);setv('mh_bd_hours',r.bdHours);setv('mh_cost',r.cost);}
-function clearHistoryForm(){['mh_machine_no','mh_machine','mh_year','mh_make','mh_date','mh_attended_by','mh_reason','mh_action','mh_spares','mh_bd_hours','mh_cost'].forEach(id=>setv(id,''));edit.mh=null;setv('mh_date',new Date().toISOString().slice(0,10));}
+function clearHistoryForm(){['mh_machine_no','mh_machine','mh_year','mh_make','mh_date','mh_attended_by','mh_reason','mh_action','mh_spares','mh_bd_hours','mh_cost'].forEach(id=>setv(id,''));edit.mh=null;setv('mh_date',new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));}
 function saveHistoryManual(){
  if(!mmsGuardSave('mh'))return;
  let r={id:edit.mh!==null?data.mh[edit.mh].id:('MH-'+Date.now()),sourceSr:edit.mh!==null?data.mh[edit.mh].sourceSr:'',machineNo:f('mh_machine_no'),machine:f('mh_machine'),year:f('mh_year'),make:f('mh_make'),date:f('mh_date'),attendedBy:f('mh_attended_by'),reason:f('mh_reason'),action:f('mh_action'),spares:f('mh_spares'),bdHours:f('mh_bd_hours'),cost:f('mh_cost'),auto:false,updatedAt:new Date().toISOString()};
@@ -4430,7 +4436,7 @@ function saveMR(){
 }
 function clearMR(){
   try{
- let today=new Date().toISOString().slice(0,10);
+ let today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
  ['mr_machine','mr_machine_no','mr_section','mr_grade','mr_make','mr_qty','mr_req_by','mr_req_code','mr_prod_sign','mr_recv_by','mr_recv_code','mr_maint_sign','mr_problem','mr_observation','mr_action','mr_spare','mr_hprod_sign','mr_hmaint_sign','mr_history_by','mr_maint_cost'].forEach(id=>setv(id,''));
  setv('mr_sr',nextMRSerial());renderSpareParts([]);setv('mr_status','Open');setv('mr_pdate',today);setv('mr_ptime','');setv('mr_mdate',today);setv('mr_mtime','');setv('mr_hdate','');setv('mr_htime','');setv('mr_duration','');setv('mr_history','No');edit.mr=null
 }
@@ -4566,7 +4572,7 @@ function refreshDynamicYearUI(){
 
 
 /* ===== MAINT & UTILITY MODULE ===== */
-function utilityToday(){return new Date().toISOString().slice(0,10);}
+function utilityToday(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);}
 function utilityId(prefix){return prefix+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);}
 function utilityEsc(v){return esc(v==null?'':String(v));}
 function utilityItemName(id){const r=(data.utility||[]).find(x=>x.type==='item'&&String(x.id)===String(id));return r?r.name:'';}
@@ -4727,7 +4733,7 @@ function historyFromUtility(r){
  const mno=String(item.code||r.itemName||item.name||'').trim();
  const mm=machineMasterInfo(mno)||machineMasterInfo(String(item.name||'').trim());
  const row={id:existing?.id||('MH-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),sourceSr:key,machineNo:(mm&&mm.machineNumber)||mno,machine:(mm&&mm.machineName)||item.name||r.itemName||'',year:existing?.year||(mm&&mm.manufacturingYear)||item.installDate&&String(item.installDate).slice(0,4)||'',make:(mm&&mm.make)||item.make||existing?.make||'',
-  date:r.date||new Date().toISOString().slice(0,10),reason:'Maint & Utility - '+(r.activity||'')+(r.problem?': '+r.problem:''),attendedBy:r.person||existing?.attendedBy||'Maintenance Team',
+  date:r.date||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),reason:'Maint & Utility - '+(r.activity||'')+(r.problem?': '+r.problem:''),attendedBy:r.person||existing?.attendedBy||'Maintenance Team',
   action:r.action||(r.activity||'Maintenance'),verifiedBy:'',spares:sp.length?formatSpareParts(sp):'None',bdHours:r.hours||'',cost:r.cost||spPartsCost(sp)||existing?.cost||0,auto:true,updatedAt:new Date().toISOString()};
  if(existing){Object.assign(existing,row);return existing}
  data.mh.push(row);return row;
@@ -4965,7 +4971,7 @@ function renderAll(){syncSpareCriticalMaster(false);refreshFinancialYearState();
   ['renderPurchaseTable','pwRenderAll','hqRenderAll','amcRenderAll','renderAllDC','empRenderList','pmHubSchedule'].forEach(function(n){try{if(typeof window[n]==='function')window[n]()}catch(e){console.warn(n,e)}});
 }
 
-const today=new Date().toISOString().slice(0,10);
+const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 loadEditableMachineMaster();
 ['pf_date','pc_date','dg_date'].forEach(id=>setv(id,today));
 populateMachineDropdown();populateHistoryMachineDropdown();populateMachineDepartmentFilter();clearMR();clearHistoryForm();
@@ -5089,7 +5095,7 @@ function pmPlanGet(month,machine){
 function pmPlanSave(month,machine,val){pmPlanEnsureMaster();pmPlanData[pmPlanMonthKey(month)+'__'+machine.machineNumber]=val;localStorage.setItem(PMPLAN_KEY,JSON.stringify(pmPlanData));if(typeof gsSchedule==='function')gsSchedule(1500);}
 function pmFrequencyMonths(freq,base){let bi=PMPLAN_MONTHS.indexOf(base);if(bi<0)bi=0;if(freq==='Monthly')return PMPLAN_MONTHS.slice();if(freq==='Quarterly')return PMPLAN_MONTHS.filter((_,i)=>(i-bi+12)%12%3===0);if(freq==='Half-Yearly')return PMPLAN_MONTHS.filter((_,i)=>(i-bi+12)%12%6===0);if(freq==='Yearly')return [PMPLAN_MONTHS[bi]];return []}
 function pmScheduledMonths(m){const p=pmMasterGet(m);let months=Array.isArray(p.months)&&p.months.length?p.months:pmFrequencyMonths(p.frequency,p.baseMonth);if(p.frequency!=='Custom')months=pmFrequencyMonths(p.frequency,p.baseMonth);return months.filter(x=>PMPLAN_MONTHS.includes(x));}
-function pmDueDate(month,day){const idx=PMPLAN_MONTHS.indexOf(month);if(idx<0)return '';const [mon,yr]=month.split(' '),d=new Date(Date.parse(mon+' 1, '+yr));d.setDate(Math.min(Math.max(Number(day)||10,1),28));return d.toISOString().slice(0,10)}
+function pmDueDate(month,day){const idx=PMPLAN_MONTHS.indexOf(month);if(idx<0)return '';const [mon,yr]=month.split(' '),d=new Date(Date.parse(mon+' 1, '+yr));d.setDate(Math.min(Math.max(Number(day)||10,1),28));return __ymdL(d)}
 function pmPlanStatus(r){
   r=r||{};
   if(r.partial)return 'Partial';
@@ -5195,11 +5201,11 @@ function pmPlanNextDate(date,machine){
     const d=new Date(actual.getFullYear(),actual.getMonth()+offset,1);
     if(d<=actual||!isScheduledMonth(d))continue;
     d.setDate(dueDay);
-    if(d>actual)return d.toISOString().slice(0,10);
+    if(d>actual)return __ymdL(d);
   }
   return '';
 }
-function pmPlanOpenCheckSheet(month,machineNo){try{PM_PLAN_LINK_CONTEXT={month:month||'',machineNo:machineNo||''};localStorage.setItem('htp7_pm_plan_link_context',JSON.stringify(PM_PLAN_LINK_CONTEXT));showTab('pm');setTimeout(()=>{const machineEl=document.getElementById('pm_machine_no'),dateEl=document.getElementById('pm_date');if(machineEl){machineEl.value=machineNo||'';machineEl.dispatchEvent(new Event('change',{bubbles:true}));}if(dateEl){const d=pmDueDate(month,pmMasterGet({machineNumber:machineNo}).dueDay);dateEl.value=d||new Date().toISOString().slice(0,10);}edit.pm=null;if(typeof loadPMTemplate==='function')loadPMTemplate();},50);}catch(e){console.error(e);alert('Could not open the PM Check Sheet.');}}
+function pmPlanOpenCheckSheet(month,machineNo){try{PM_PLAN_LINK_CONTEXT={month:month||'',machineNo:machineNo||''};localStorage.setItem('htp7_pm_plan_link_context',JSON.stringify(PM_PLAN_LINK_CONTEXT));showTab('pm');setTimeout(()=>{const machineEl=document.getElementById('pm_machine_no'),dateEl=document.getElementById('pm_date');if(machineEl){machineEl.value=machineNo||'';machineEl.dispatchEvent(new Event('change',{bubbles:true}));}if(dateEl){const d=pmDueDate(month,pmMasterGet({machineNumber:machineNo}).dueDay);dateEl.value=d||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);}edit.pm=null;if(typeof loadPMTemplate==='function')loadPMTemplate();},50);}catch(e){console.error(e);alert('Could not open the PM Check Sheet.');}}
 /* ===== PM Plan <-> Check Sheet: sahi plan-month chuno (Oct ka PM Nov me hua to bhi Oct wale plan se jude), verify ke baad plan update ho ===== */
 function pmPlanMonthOfKey(k){return String(k).split('__')[0].replace(/_/g,' ')}
 function pmPlanPickMonth(r,ctx,machineNo){
@@ -5721,11 +5727,11 @@ setTimeout(mmsFixTypos,5000);
 /* Action tracker */
 function mmsActAdd(){if(window.__auditorView)return;const g=id=>document.getElementById(id).value.trim();if(!g('ac_act')||!g('ac_owner')||!g('ac_tgt'))return alert('Action, Owner and Target date are required.');
   const L=mmsLS(MMS_ACT_KEY);L.unshift({id:'act-'+Date.now(),at:new Date().toISOString(),by:(session()||{}).u||'',source:g('ac_src'),ref:g('ac_ref'),action:g('ac_act'),owner:g('ac_owner'),target:g('ac_tgt'),status:'Open'});acSave(MMS_ACT_KEY,L);mmsACRender('actions');}
-function mmsActClose(i){if(window.__auditorView)return;const L=mmsLS(MMS_ACT_KEY),a=L[i];if(!a)return;const r=prompt('Closure remark / evidence (required):','');if(!r||!r.trim())return;a.status='Closed';a.closedOn=new Date().toISOString().slice(0,10);a.closedBy=(session()||{}).u||'';a.closeRemark=r.trim();acSave(MMS_ACT_KEY,L);mmsACRender('actions');}
+function mmsActClose(i){if(window.__auditorView)return;const L=mmsLS(MMS_ACT_KEY),a=L[i];if(!a)return;const r=prompt('Closure remark / evidence (required):','');if(!r||!r.trim())return;a.status='Closed';a.closedOn=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);a.closedBy=(session()||{}).u||'';a.closeRemark=r.trim();acSave(MMS_ACT_KEY,L);mmsACRender('actions');}
 function mmsOpenActions(){const a=mmsLS(MMS_ACT_KEY).filter(x=>x.status!=='Closed').length;let p=0,q=0;try{p=(data.pm||[]).filter(r=>r.action&&r.actionStatus!=='Closed').length;}catch(e){}try{q=hqList('satReport').filter(r=>r.status==='NOT OK').length;}catch(e){}return a+p+q;}
 /* Management review */
 function mmsReviewHtml(){
-  const E=esc,td=new Date().toISOString().slice(0,10),T=(h,rows)=>'<table class="tbl" style="width:100%;border-collapse:collapse"><thead><tr>'+h.map(x=>'<th style="border:1px solid #999;padding:3px 6px;background:#eee">'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td style="border:1px solid #999;padding:3px 6px;text-align:center">'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+h.length+'" style="text-align:center;border:1px solid #999">No data</td></tr>')+'</tbody></table>';
+  const E=esc,td=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10),T=(h,rows)=>'<table class="tbl" style="width:100%;border-collapse:collapse"><thead><tr>'+h.map(x=>'<th style="border:1px solid #999;padding:3px 6px;background:#eee">'+x+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+r.map(c=>'<td style="border:1px solid #999;padding:3px 6px;text-align:center">'+c+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+h.length+'" style="text-align:center;border:1px solid #999">No data</td></tr>')+'</tbody></table>';
   let o='<h3>1. PM Compliance (current FY)</h3>';
   try{const months=generateFinancialYearMonths(),ci=Math.max(0,months.indexOf(monthLabelFromDate(new Date())));
     o+=T(['Month','Scheduled','Completed','Compliance %','On-time %'],months.slice(0,ci+1).map(lb=>{let sc=0,dn=0,ot=0;pmPlanMachines().forEach(m=>{if(!pmScheduledMonths(m).includes(lb))return;sc++;const r=pmPlanGet(lb,m);if(pmPlanStatus(r)==='Completed'){dn++;if(!(r.late>0))ot++;}});return [E(lb),sc,dn,sc?Math.round(dn/sc*100)+'%':'-',dn?Math.round(ot/dn*100)+'%':'-'];}));}catch(e){o+='<p>PM data not available.</p>';}
@@ -5744,7 +5750,7 @@ function mmsReviewHtml(){
   o+='<h3>5. Control summary</h3>'+T(['Open actions','Approved records edited (90 days)','Deleted records on file'],[[mmsOpenActions(),ed,dl]]);
   return o;}
 function mmsReviewPrint(){const w=window.open('','_blank','width=1100,height=800');if(!w)return alert('Please allow pop-ups to print.');
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Management Review</title><style>@page{size:A4 portrait;margin:10mm}body{font:11px Arial}h2{text-align:center;margin:4px}h3{background:#eee;padding:3px 6px;border:1px solid #999;font-size:12px}.sg{display:flex;gap:10px;margin-top:26px}.sg div{flex:1;border-top:1px solid #000;text-align:center;padding-top:3px;font-weight:bold}</style></head><body><h2>Milestone Gears Ltd. UNIT-7</h2><h2>MAINTENANCE &amp; PYROMETRY - MANAGEMENT REVIEW / AUDIT SUMMARY</h2><div style="text-align:center">Report date: '+esc(fmtDate(new Date().toISOString().slice(0,10)))+'</div>'+mmsReviewHtml()+'<div class="sg"><div>Prepared by</div><div>Reviewed by</div><div>Approved by</div></div><script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close();}
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Management Review</title><style>@page{size:A4 portrait;margin:10mm}body{font:11px Arial}h2{text-align:center;margin:4px}h3{background:#eee;padding:3px 6px;border:1px solid #999;font-size:12px}.sg{display:flex;gap:10px;margin-top:26px}.sg div{flex:1;border-top:1px solid #000;text-align:center;padding-top:3px;font-weight:bold}</style></head><body><h2>Milestone Gears Ltd. UNIT-7</h2><h2>MAINTENANCE &amp; PYROMETRY - MANAGEMENT REVIEW / AUDIT SUMMARY</h2><div style="text-align:center">Report date: '+esc(fmtDate(new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)))+'</div>'+mmsReviewHtml()+'<div class="sg"><div>Prepared by</div><div>Reviewed by</div><div>Approved by</div></div><script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close();}
 /* Audit Center window */
 const MMS_DOCS=[['FMT-MNT-07','Maintenance Request','01','20.01.2020'],['FMT-MNT-BD-01','Daily Breakdown Register','-','Controlled copy'],['FMT-MNT-02','Yearly PM Calendar','01','22.04.2022'],['FMT-MNT-03','PM Monthly Work Register','00','18.07.2014'],['FMT-MNT-04','PM Check Sheet','00','18.07.2014'],['FMT-MNT-05','Machine History Card','00','18.07.2014'],['FMT-MNT-08','Report format','00','18.07.2014'],['FMT-MNT-11','Critical Spares Level Register','01','30.10.2014'],['FMT-MNT-PM-PLAN','PM Plan & Control','00','(date not set) - CHECK'],['FMT-HT-70','Thermocouple Replacement Plan & Audit Control','-','(date not set) - CHECK  [abhi print footer par FMT-MNT-01 Rev 01 22.04.2022 chhapta hai; yahan number daalte hi footer FMT-HT-70 ho jayega]'],['FR-HT-39','SAT Temperature Verification','00','(date not set) - CHECK'],['FR-HT-40','Oxy Probe MV & CP Controller MV Check','00','(date not set) - CHECK'],['FR-HT-41','O2 Probe Impedance Check','00','(date not set) - CHECK'],['FR-HT-42','SAT Report / Register','01','03-07-2025'],['FR-HT-43','TUS Survey Record','00','Doc. no. / date Quality se assign karwao - CHECK'],['FR-HT-44','Furnace Leak / Quench / Atmosphere Check','00','Doc. no. / date Quality se assign karwao - CHECK'],['FMT-HT-45','Contingency Plan Register','00','Doc. no. / date Quality se assign karwao - CHECK'],['FMT-HT-71','Oxy Probe Replacement Plan','00','10-04-2023'],['AMC-01','AMC & Service Register / Visit Log','01','(date not set) - CHECK'],['FMT-MNT-01','Master List of Equipments / Machines','01','22.04.2022'],['FMT-MNT-16','MTTR / MTBF Report','00','15.07.2017'],['FMT-HT-12','Periodic Calibration Plan of HT Instruments','-','(date not set) - CHECK'],['FMT-MNT-10','Predictive Maintenance Check Sheet','01','01.01.2022'],['FMT-HT-96','Daily Shift wise Maintenance Check Sheet','00','01.09.2022']];window.MMS_DOCS=MMS_DOCS;
 function mmsOpenAuditCenter(t){let m=document.getElementById('mmsAC');if(!m){m=document.createElement('div');m.id='mmsAC';m.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto';document.body.appendChild(m);}m.style.display='flex';mmsACRender(t||window.__acTab||'review');}
@@ -5754,7 +5760,7 @@ function mmsACRender(t){const m=document.getElementById('mmsAC');if(!m)return;wi
   let b='';
   if(t==='review')b=mmsReviewHtml();
   else if(t==='docs')b=mmsDocsHtml(adm,th,td,E);
-  else if(t==='actions'){const L=mmsLS(MMS_ACT_KEY),td0=new Date().toISOString().slice(0,10);
+  else if(t==='actions'){const L=mmsLS(MMS_ACT_KEY),td0=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     const lb='style="display:flex;flex-direction:column;gap:2px;font-size:11px;font-weight:700;color:#475569"';
     b='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:8px;align-items:end"><label '+lb+'>Source<select id="ac_src"><option>Manual</option><option>PM</option><option>SAT</option><option>Calibration</option><option>Audit</option></select></label><label '+lb+'>Reference<input id="ac_ref" placeholder="machine / furnace"></label><label '+lb+'>Action *<input id="ac_act" placeholder="kya karna hai"></label><label '+lb+'>Owner *<input id="ac_owner" placeholder="kaun karega"></label><label '+lb+'>Target date *<input id="ac_tgt" type="date"></label><button class="primary" onclick="mmsActAdd()">Add Action</button></div>';
     let rows=L.map((a,i)=>'<tr><td '+td+'>'+E(a.source)+'</td><td '+td+'>'+E(a.ref)+'</td><td '+td+'>'+E(a.action)+'</td><td '+td+'>'+E(a.owner)+'</td><td '+td+'>'+E(fmtDate(a.target))+'</td><td '+td+'>'+(a.status==='Closed'?'Closed '+E(fmtDate(a.closedOn))+'<br><small>'+E(a.closeRemark)+'</small>':(a.target<td0?'<b style="color:#b91c1c">OVERDUE</b>':'Open')+' <button class="secondary" onclick="mmsActClose('+i+')">Close</button>')+'</td></tr>');
@@ -5909,7 +5915,7 @@ function backup() {
     let blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' }),
         a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'HTP_MMS_COMPLETE_BACKUP_' + new Date().toISOString().slice(0, 10) + '.json';
+    a.download = 'HTP_MMS_COMPLETE_BACKUP_' + new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10) + '.json';
     a.click();
     URL.revokeObjectURL(a.href);
     audit('BACKUP', 'system', 'Complete backup downloaded');
@@ -6012,7 +6018,7 @@ async function restore() {
 }
 function moduleRows(){let keys=['pf','pc','dg','mr','mh','pm','bd','spares','critical','tc','cal','utility'];return keys.map(k=>({name:k.toUpperCase(),rows:Array.isArray(data[k])?data[k]:[]}))}
 function xmlEsc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')}
-function exportExcel(){if(!requireRole(['Admin','Technician','Operator']))return;let sheets=moduleRows();let xml='<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>';sheets.forEach(sh=>{let rows=sh.rows;let keys=[...new Set(rows.flatMap(r=>Object.keys(r||{})))];xml+=`<Worksheet ss:Name="${xmlEsc(sh.name.slice(0,31))}"><Table>`;if(keys.length)xml+='<Row>'+keys.map(k=>`<Cell ss:StyleID="h"><Data ss:Type="String">${xmlEsc(k)}</Data></Cell>`).join('')+'</Row>';rows.forEach(r=>{xml+='<Row>'+keys.map(k=>`<Cell><Data ss:Type="String">${xmlEsc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])}</Data></Cell>`).join('')+'</Row>'});xml+='</Table></Worksheet>'});xml+='</Workbook>';let blob=new Blob([xml],{type:'application/vnd.ms-excel'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='HTP_MMS_COMPLETE_EXPORT_'+new Date().toISOString().slice(0,10)+'.xls';a.click();URL.revokeObjectURL(a.href);audit('EXPORT','system','Complete Excel-compatible workbook exported')}
+function exportExcel(){if(!requireRole(['Admin','Technician','Operator']))return;let sheets=moduleRows();let xml='<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>';sheets.forEach(sh=>{let rows=sh.rows;let keys=[...new Set(rows.flatMap(r=>Object.keys(r||{})))];xml+=`<Worksheet ss:Name="${xmlEsc(sh.name.slice(0,31))}"><Table>`;if(keys.length)xml+='<Row>'+keys.map(k=>`<Cell ss:StyleID="h"><Data ss:Type="String">${xmlEsc(k)}</Data></Cell>`).join('')+'</Row>';rows.forEach(r=>{xml+='<Row>'+keys.map(k=>`<Cell><Data ss:Type="String">${xmlEsc(typeof r[k]==='object'?JSON.stringify(r[k]):r[k])}</Data></Cell>`).join('')+'</Row>'});xml+='</Table></Worksheet>'});xml+='</Workbook>';let blob=new Blob([xml],{type:'application/vnd.ms-excel'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='HTP_MMS_COMPLETE_EXPORT_'+new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)+'.xls';a.click();URL.revokeObjectURL(a.href);audit('EXPORT','system','Complete Excel-compatible workbook exported')}
 function validate(){let issues=[],checks=0;Object.keys(data).forEach(k=>{(data[k]||[]).forEach((r,i)=>{checks++;if(!r||typeof r!=='object')issues.push(`${k}[${i}] invalid record`);if(r.date&&isNaN(new Date(r.date)))issues.push(`${k}[${i}] invalid date`);});});(data.dg||[]).forEach((r,i)=>{['dg1kwh','dg1kvah','dg1fuel','dg2kwh','dg2kvah','dg2fuel'].forEach(k=>{if(r[k]!==''&&r[k]!=null&&Number(r[k])<0)issues.push(`DG[${i}] ${k} negative`)});['dg1batt','dg2batt'].forEach(k=>{if(r[k]!==''&&r[k]!=null&&Number(r[k])<=0)issues.push(`DG[${i}] ${k} invalid`)});});(data.pf||[]).forEach((r,i)=>{if(r.kwh!==''&&Number(r.kwh)<0)issues.push(`PF[${i}] negative KWH`);if(r.kvah!==''&&Number(r.kvah)<0)issues.push(`PF[${i}] negative KVAH`)});let out=document.getElementById('mmsValidation');if(out)out.innerHTML=issues.length?`<b style="color:#b00">${issues.length} issue(s)</b><div style="font-size:10px;max-height:90px;overflow:auto">${issues.slice(0,30).map(esc2).join('<br>')}</div>`:`<b style="color:green">✓ ${checks} records checked — no basic validation issues.</b>`;audit('VALIDATE','system',`${checks} records; ${issues.length} issue(s)`)}
 function refreshAudit(){let el=document.getElementById('mmsAuditLog');if(!el)return;{const s=session();if(!s||s.role!=='Admin'){el.innerHTML='';return}}el.innerHTML=auditList().filter(auditVisible).slice(0,60).map(x=>`<div><b>${esc2(x.action)}</b> • ${esc2(x.module)} • ${esc2(x.user)} • ${new Date(x.time).toLocaleString()}<br><span style="color:#666">${esc2(x.detail)}</span></div><hr>`).join('')||'No audit entries.'}
 function exportAudit(){if(!requireRole(['Admin']))return;let rows=[['Time','User','Role','Action','Module','Detail'],...auditList().filter(auditVisible).map(x=>[x.time,x.user,x.role,x.action,x.module,x.detail])];let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n'),blob=new Blob([csv],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='HTP_MMS_AUDIT.csv';a.click();URL.revokeObjectURL(a.href)}
@@ -6621,7 +6627,7 @@ function gsReport(mod,mk){
   rep.title='DAILY BREAKDOWN REGISTER';rep.sub='Unit- 7   |   MONTH :- '+label;
   rep.groups=[['S.no',1],['Date',1],['Machine Detail',1],['Breakdown Reason',1],['B/D Type (E/M)',1],['Department/ Section',1],['Breakdown Time',3],['Action Taken',1],['Spare Part Detail',5],['Attended By',1],['Status',1]];
   rep.headers=['','','','','','','From','To','Breakdown Hours','','Spare Parts Used','Qty','Unit','Unit Price','Spare Cost','',''];
-  rep.rows=a.map(function(r,i){return [i+1,fmtDate(r.date),r.machine,r.reason,r.type,r.section,r.from,r.to,num(r.hours).toFixed(2),r.action,r.spare,r.qty,(r.qty!==undefined&&r.qty!==''?spUnitFor({spareLink:r.spareLink,desc:r.spare,uom:r.uom}):''),(bdUnitPriceOf(r)>0?bdUnitPriceOf(r):''),(bdSpareCostOf(r)>0?bdSpareCostOf(r):''),r.attended,r.status]});
+  rep.rows=a.map(function(r,i){return [i+1,fmtDate(r.date),r.machine,r.reason,r.type,r.section,r.from,r.to,num(r.hours).toFixed(2),r.action,r.spare,r.qty,(r.qty!==undefined&&r.qty!==''?spUnitFor({spareLink:r.spareLink,desc:r.spare,uom:r.uom}):''),bdPriceRaw(r),(bdSpareCostOf(r)>0?bdSpareCostOf(r):''),r.attended,r.status]});
   rep.summary=[['TOTAL TIME',a.reduce(function(s,r){return s+num(r.hours)},0).toFixed(2)+' HRS']];
   rep.footer=(window.mmsDocTxt||function(x){return x})('FMT-MNT-08, Rev.-00, Date- 18.07.2014');
  }else if(mod==='mr'){
@@ -8124,7 +8130,7 @@ let editMeetingIndex = null;
 function clearMeetingForm() {
     editMeetingIndex = null;
     ['meet_id', 'meet_topic', 'meet_notes', 'meet_action', 'meet_assigned', 'meet_target'].forEach(id => setv(id, ''));
-    setv('meet_date', new Date().toISOString().slice(0, 10));
+    setv('meet_date', new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));
     setv('meet_time', '09:30');
     setv('meet_status', 'Open');
     let btn = document.querySelector('#meetingLog .primary');
@@ -8393,7 +8399,7 @@ function clearPurchaseForm() {
     uomFill('pur_uom', 'Nos');
     setv('pur_urgency', 'Normal');
     setv('pur_status', 'Planned');
-    setv('pur_req_date', new Date().toISOString().slice(0, 10));
+    setv('pur_req_date', new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));
     setv('pur_rec_date', '');
     let btn = document.querySelector('#purFormWrap .primary');
     if (btn) btn.textContent = 'Save Purchase Record';
@@ -8402,7 +8408,7 @@ function clearPurchaseForm() {
 function purchaseStatusChanged() {
     let st = f('pur_status');
     try { purFormStage(); } catch (e) { }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     const fill = (id) => { let e = document.getElementById(id); if (e && !e.value) e.value = today; };
     if (st === 'PR Raised') fill('pur_pr_date');
     if (st === 'PO Created') fill('pur_po_date');
@@ -8561,7 +8567,7 @@ function purMigrateLegacy() {
     });
     if (ch && typeof persist === 'function') persist('sparePurchase');
 }
-function purToday() { return new Date().toISOString().slice(0, 10); }
+function purToday() { return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10); }
 function purDays(d) {
     if (!d) return null;
     let t = new Date(String(d) + 'T00:00:00').getTime();
@@ -9065,7 +9071,7 @@ function purReconcileResolved() {
     const byKey = {};
     purLowEntries().forEach(e => { byKey[e.key] = e; });
     Object.keys(PUR_STOCK_OK).forEach(k => delete PUR_STOCK_OK[k]);
-    let closed = [], today = new Date().toISOString().slice(0, 10);
+    let closed = [], today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     data.sparePurchase.forEach(p => {
         if (!p || !PUR_OPEN.includes(p.status)) return;
         const e = byKey[spareLinkKey(p.desc, p.spec)];
@@ -9117,7 +9123,7 @@ function purchaseAutoPlanLowStock() {
             }
         }
 
-        const today = new Date().toISOString().slice(0, 10);
+        const today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
         entries.forEach(e => {
             const flagged = e.recs.some(r => r.lowPlanned);
             if (!e.low) {                                      // stock theek ho gaya: flag hatao taaki agli baar phir plan ban sake
@@ -14069,7 +14075,7 @@ html body main.wrap .dashboard-footer span{color:#4a5a69!important}
   REG.bd = {
     h: ['Date', 'Machine Detail', 'Breakdown Reason', 'B/D Type (E/M)', 'Department/ Section', 'From', 'To', 'Breakdown Hours', 'Action Taken', 'Spare Parts Used', 'Qty', 'Unit', 'Unit Price (₹)', 'Spare Cost (₹)', 'Attended By', 'Status'],
     sum: ['hours'], sumH: { 'Breakdown Hours': 'hours' },
-    v: function (r) { return [fd(r.date), r.machine, r.reason, r.type, r.section, r.from, r.to, gn(r.hours).toFixed(2), r.action, r.spare, r.qty, (r.qty !== undefined && r.qty !== '' ? S(function () { return spUnitFor({ spareLink: r.spareLink, desc: r.spare, uom: r.uom }); }, '') : ''), (bdUnitPriceOf(r) > 0 ? bdUnitPriceOf(r) : ''), (bdSpareCostOf(r) > 0 ? bdSpareCostOf(r) : ''), r.attended, r.status]; }
+    v: function (r) { return [fd(r.date), r.machine, r.reason, r.type, r.section, r.from, r.to, gn(r.hours).toFixed(2), r.action, r.spare, r.qty, (r.qty !== undefined && r.qty !== '' ? S(function () { return spUnitFor({ spareLink: r.spareLink, desc: r.spare, uom: r.uom }); }, '') : ''), bdPriceRaw(r), (bdSpareCostOf(r) > 0 ? bdSpareCostOf(r) : ''), r.attended, r.status]; }
   };
   REG.mr = {
     h: ['Sr. No.', 'Status', 'Request Date / Time', 'Machine', 'Machine No.', 'Section', 'Problem', 'Request By', 'Received By', 'Maint. Date/Time', 'Observation', 'Action Taken', 'Spare', 'Handover', 'Total Time', 'History Card'],
@@ -17607,7 +17613,7 @@ html:not(.aam-tl) .mrw-panel.locked .mrg input:disabled,html:not(.aam-tl) .mrw-p
   }
   function close(){var m=G('tcModal');if(m)m.remove();}
   window.tcCloseModal=close;
-  var today=function(){return new Date().toISOString().slice(0,10)};
+  var today=function(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)};
 
   /* ---------- Replaced: ek form (date, naya ID, wajah, certificate) ---------- */
   window.tcMarkReplaced=function(i){
@@ -19423,7 +19429,7 @@ html body main.wrap section#bd table.bd-tbl th:nth-child(17){min-width:150px}
 var $=function(s,r){return (r||document).querySelector(s)};
 function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function logged(){try{if(typeof session==='function')return !!session();return !!JSON.parse(localStorage.getItem('htp_mms_session_v1')||'null')}catch(e){return false}}
-function today(){return new Date().toISOString().slice(0,10)}
+function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}
 function wrapAfter(name,fn){var o=window[name];if(typeof o!=='function'||o.__v153)return;var w=function(){var r=o.apply(this,arguments);try{fn.apply(this,arguments)}catch(e){console.warn(name,e)}return r};w.__v153=1;window[name]=w}
 
 var st=document.createElement('style');
@@ -19572,7 +19578,7 @@ setInterval(function(){try{sbtn()}catch(e){}},1500);
 var $=function(s,r){return (r||document).querySelector(s)};
 function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function logged(){try{if(typeof session==='function')return !!session();return !!JSON.parse(localStorage.getItem('htp_mms_session_v1')||'null')}catch(e){return false}}
-function td(){return new Date().toISOString().slice(0,10)}
+function td(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}
 function wrapAfter(name,fn){var o=window[name];if(typeof o!=='function'||o.__v154)return;var w=function(){var r=o.apply(this,arguments);try{fn.apply(this,arguments)}catch(e){console.warn(name,e)}return r};w.__v154=1;window[name]=w}
 function lsGet(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -19722,7 +19728,7 @@ function ledger(){
 function stockAdjust(presetId){
  if(typeof mmsGuardEdit==='function'&&!mmsGuardEdit('spares'))return;
  var L=data.spares||[];if(!L.length)return alert('Spare list khali hai.');
- var today=(typeof td==='function'?td():new Date().toISOString().slice(0,10));
+ var today=(typeof td==='function'?td():new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));
  var pi=0;if(presetId!=null){L.forEach(function(x,i){if(String(x.id)===String(presetId))pi=i})}
  var m=modal('<h3 style="margin:0 0 8px">✏️ Stock Adjust (Manual)</h3>'+
   '<div class="v154note" style="font-size:12px;margin-bottom:8px">Stock haath se sudharne ke liye. Har adjust Stock Ledger me <b>Manual Adjust</b> ke naam se dikhega.</div>'+
@@ -19850,7 +19856,7 @@ function diffAudit(k){
 
 /* ---------- 7) DASHBOARD CARDS: repeat breakdown, power+DG trends, audit pack, quick nav ---------- */
 function repeatBD(){
- var lim=new Date(Date.now()-30*864e5).toISOString().slice(0,10),m={};
+ var lim=__ymdL(new Date(Date.now()-30*864e5)),m={};
  (data.bd||[]).forEach(function(r){if((r.date||'')>=lim){var k=r.machineNumber||r.machine||'?',o=m[k]||(m[k]={n:0,h:0});o.n++;o.h+=Number(r.hours)||0}});
  var a=Object.keys(m).filter(function(k){return m[k].n>=3}).sort(function(x,y){return m[y].n-m[x].n});
  return '<div class="v154c"><div class="card-title-row"><div><h3>🔁 Repeat Breakdown</h3><small>Pichle 30 din me 3+ baar toot-ne wali machines</small></div></div>'+(a.length?'<table><tr><th>Machine</th><th>Breakdown</th><th>Total hrs</th></tr>'+a.map(function(k){return '<tr><td>'+E(k)+'</td><td class="bad">'+m[k].n+'</td><td>'+Math.round(m[k].h*10)/10+'</td></tr>'}).join('')+'</table>':'<div class="v154note" style="font-size:12px">✅ Koi machine 3+ baar nahi tooti.</div>')+'</div>';
@@ -19998,7 +20004,7 @@ function num(v){var n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));
 function phl(k){try{var n=window.v156Photos?window.v156Photos.count(k):0;return n?' <a href="#" data-ph="'+E(k)+'" style="text-decoration:none">📷'+n+'</a>':''}catch(e){return ''}}
 function sec(title,n,body,open){return '<details class="sx"'+(open?' open':'')+'><summary>'+title+' <i>'+n+'</i></summary><div class="sc">'+body+'</div></details>'}
 function show(m){
-  var no=String(m.machineNumber||'').trim(),NO=N(no),today=new Date().toISOString().slice(0,10);
+  var no=String(m.machineNumber||'').trim(),NO=N(no),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   var mr=byDate(pick(data.mr,NO,['machineNo','machine']),'pdate'),
       openMr=mr.filter(function(r){return typeof mrIsOpenReq==='function'?mrIsOpenReq(r):(r.status!=='Closed'&&r.status!=='Cancelled')}),
       bd=byDate((function(){var L=pick(data.bd,NO,['machineNumber','machine']),sr={};mr.forEach(function(r){if(r&&r.sr!=null)sr[String(r.sr)]=1});
@@ -20104,7 +20110,7 @@ function show(m){
  o.onclick=function(e){if(e.target===o){o.remove();return}
   var ph=e.target.getAttribute&&e.target.getAttribute('data-ph');if(ph){e.preventDefault();if(window.v156Photos)window.v156Photos.view(ph,ph);return}
   var g=e.target.getAttribute&&e.target.getAttribute('data-g');if(!g)return;
-  if(g==='print'){var w=window.open('','_blank');if(!w)return alert('Popup block hai - allow karo.');var bx=o.querySelector('.bx').cloneNode(true);var ac=bx.querySelector('.ac');if(ac)ac.remove();[].forEach.call(bx.querySelectorAll('details'),function(d){d.setAttribute('open','')});w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Machine History - '+E(no)+'</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:Arial;font-size:10px}h2{margin:0}.sub{margin:2px 0 8px}.kp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.k{border:1px solid #999;padding:4px 8px;text-align:center}.k b{display:block;font-size:14px}summary{font-weight:bold;font-size:12px;margin:10px 0 3px;list-style:none}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:3px;text-align:left}th{background:#eee}.em{color:#555}</style></head><body><div style="text-align:center;font-weight:bold;font-size:14px">Milestone Gears Ltd. UNIT-7 — MACHINE HISTORY REPORT</div><div style="text-align:center;margin-bottom:6px">Printed: '+E(D(new Date().toISOString().slice(0,10)))+'</div>'+bx.innerHTML+'<script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close();return}
+  if(g==='print'){var w=window.open('','_blank');if(!w)return alert('Popup block hai - allow karo.');var bx=o.querySelector('.bx').cloneNode(true);var ac=bx.querySelector('.ac');if(ac)ac.remove();[].forEach.call(bx.querySelectorAll('details'),function(d){d.setAttribute('open','')});w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Machine History - '+E(no)+'</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:Arial;font-size:10px}h2{margin:0}.sub{margin:2px 0 8px}.kp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.k{border:1px solid #999;padding:4px 8px;text-align:center}.k b{display:block;font-size:14px}summary{font-weight:bold;font-size:12px;margin:10px 0 3px;list-style:none}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:3px;text-align:left}th{background:#eee}.em{color:#555}</style></head><body><div style="text-align:center;font-weight:bold;font-size:14px">Milestone Gears Ltd. UNIT-7 — MACHINE HISTORY REPORT</div><div style="text-align:center;margin-bottom:6px">Printed: '+E(D(new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)))+'</div>'+bx.innerHTML+'<script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close();return}
   o.remove();if(g==='x')return;
   if(g==='newmr'||g==='newbd'){newRec(g==='newmr'?'mr':'bd',no);return}
   var box={mm:'mm_search',mr:'mr_search',mh:'mh_search'}[g];goFiltered(g,box,no)};
@@ -20162,7 +20168,7 @@ function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'
 function N(s){return String(s==null?'':s).trim().toUpperCase()}
 function arr(x){return Array.isArray(x)?x:[]}
 function num(v){var n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n}
-function today(){return new Date().toISOString().slice(0,10)}
+function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)}
 function ls(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
 function sess(){try{return JSON.parse(localStorage.getItem('htp_mms_session_v1')||'null')}catch(e){return null}}
@@ -20226,7 +20232,7 @@ var a11yT;function a11ySoon(){clearTimeout(a11yT);a11yT=setTimeout(a11y,900)}
 
 /* ---------- 3) INSIGHTS: PM compliance, Breakdown Pareto, Worst-5, Machine cost ---------- */
 var per=ls('htp_v156_per',90);
-function limDate(){return per?new Date(Date.now()-per*864e5).toISOString().slice(0,10):''}
+function limDate(){return per?__ymdL(new Date(Date.now()-per*864e5)):''}
 function inPer(d){var l=limDate();return !l||String(d||'')>=l}
 function bdMachine(r){return String(r.machineNumber||String(r.machine||'').split(' — ')[0]||'?').trim()||'?'}
 function pmComp(){
