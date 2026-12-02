@@ -7388,7 +7388,7 @@ window.mmsConflictBackup=function(){try{const a=JSON.parse(localStorage.getItem(
 async function gsSync(auto){
  if(!session())return;
  const cfg=gsCfg();
- if(!cfg.url||!cfg.token){if(!auto)alert('Please log in first.');return}
+ if(!cfg.url||!cfg.token){try{gsStatus('⚠ Server login nahi hai / expire ho gaya — Logout karke, internet ON rakhke dobara login karo')}catch(e){}if(!auto)alert('Server login nahi hai ya expire ho gaya.\n\nLogout karo, internet ON rakho aur dobara login karo. Phir Sync Now dabao.');return}
  if(!auto)localStorage.removeItem('htp_gs_new_retry');   // Sync Now: naye modules ki koshish turant
  // WATCHDOG: agar pichla sync 4 min se zyada 'busy' hai to wo atak chuka hai - flag reset karo taaki sync dobara chal sake
  if(gsBusy&&window.__gsBusySince&&Date.now()-window.__gsBusySince>240000){console.warn('gsSync watchdog: stuck sync reset');gsBusy=false}
@@ -7655,6 +7655,8 @@ window.addEventListener('load',function(){gsSchedule(1500)});
 
 /* Audit Center ke buttons inline onclick se chalte hain, isliye ye functions global (window) par hone zaroori hain */
 Object.assign(window,{mmsOpenAuditCenter,mmsACRender,mmsToggleAuditor,mmsActAdd,mmsActClose,mmsReviewPrint,mmsReviewHtml,mmsRestoreDeleted,mmsOpenActions,mmsApprAllowed,mmsAccSummary,mmsApprRender,mmsApprSave,mmsApprReset,openEmpImport,empRunImport,empRenderList,empPrintList,empEdit,empEditSave,empDelete,empRestoreDeleted,openDesigUsers,empRunDesigUsers,empAllRows,empFiltered,empBuildRows,session,users});
+/* v241: photo module (alag script) ko ye chahiye - pehle ye IIFE ke andar chhupe the, isliye Drive photo upload kabhi chalta hi nahi tha */
+window.mmsSrvCall=mmsSrvCall;window.mmsSrvToken=mmsSrvToken;window.gsCfg=gsCfg;window.mmsDiagnoseServer=mmsDiagnoseServer;
 window.MMS={fillLoginIds:mmsFillLoginIds,empImport:openEmpImport,reauth:mmsReauthToken,audit:audit,setPin,gsDiag,gsRebuildReports,gsSync,gsConfigure,gsTogglePrimary,gsResetState,login,logout,backup,restore,exportExcel,validate,refreshAudit,exportAudit,addFY,applyFY,queueSync,clearSyncQueue,refreshKPIs,openTools,closeTools,changePassword,manageUsers,populatePermUserSelect,loadUserPerms,selectAllPerms,saveUserRoleLabel,saveUserPerms,deleteUserAccount};
 window.addEventListener('load',()=>{setBadge();let s=session();if(s){document.getElementById('mmsLogin').classList.add('hidden');}else document.getElementById('mmsLogin').classList.remove('hidden');initFY();refreshKPIs();gsRenderPrimaryUI();});
 })();
@@ -22246,10 +22248,20 @@ window.openEmpLoginList=function(){
     });
   }
   function setup() {
-    if (!cfg()) { alert('Pehle Google Sheet sync (Configure URL / Token) karke login karo.'); return; }
+    if (!cfg()) { alert('Server login nahi hai ya expire ho gaya.\n\nLogout karo, internet ON rakhke dobara login karo (Code.gs v16 deployed hona chahiye). Phir yeh test dobara dabao.'); return; }
     var px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-    upload(px, 'htp_test.png').then(function () { alert('✔ Photo Drive upload ready hai.'); })
-      .catch(function (e) { alert('Photo upload test fail: ' + (e && e.message) + '\nCode.gs v16 deploy (New version) kiya?'); });
+    var t0 = Date.now();
+    try { alert('Test shuru: 1 chhoti photo Drive par bheji ja rahi hai (30 sec tak lag sakta hai). OK dabao aur ruko.'); } catch (e) { }
+    upload(px, 'htp_test.png').then(function (id) { alert('✔ Photo Drive upload ready hai.\nFile id: ' + id + '\nTime: ' + Math.round((Date.now() - t0) / 1000) + ' sec'); })
+      .catch(function (e) {
+        var m = String(e && e.message || e), hint = '';
+        if (/no response|timeout/i.test(m)) hint = 'Server ne jawab nahi diya. Aksar: (1) Code.gs v16 "New version" deploy nahi hua, ya (2) Apps Script editor me photoSetup ek baar run karke Drive permission allow nahi kiya.';
+        else if (/network|offline/i.test(m)) hint = 'Internet / server tak pahunch nahi paa rahe.';
+        else if (/AUTH_INVALID|login/i.test(m)) hint = 'Login expire ho gaya - Logout karke dobara login karo.';
+        else if (/Unknown|unsupported|not allowed|forbidden/i.test(m)) hint = 'Server par purana Code.gs hai - v16 paste karke New version deploy karo.';
+        var show = function (d) { alert('Photo upload test fail: ' + m + (hint ? '\n\n' + hint : '') + (d ? '\n\nServer jaanch: ' + d : '')); };
+        try { mmsDiagnoseServer().then(show, function () { show(''); }); } catch (x) { show(''); }
+      });
   }
   window.mmsPhoto = { cfg: cfg, src: src, link: link, isLocal: isLocal, upload: upload, setup: setup };
   /* HQ modules (AMC visit photo): data: photo ko Drive par bhejkar record me link rakho */
