@@ -19720,6 +19720,7 @@ function ledgerRows(sp){
  var bal=inventoryAvailableQty(sp);for(var i=mv.length-1;i>=0;i--){mv[i].b=Math.round(bal*1000)/1000;bal-=mv[i].q}
  return {mv:mv,open:Math.round(bal*1000)/1000};
 }
+window.mmsLedgerRows=ledgerRows;
 function ledger(){
  var L=data.spares||[];if(!L.length)return alert('Spare list khali hai.');
  var m=modal('<h3 style="margin:0 0 8px">📒 Spare Stock Ledger</h3><select id="v154Sp" style="width:100%;padding:8px">'+L.map(function(s,i){return '<option value="'+i+'">'+E((s.code||'')+' '+(s.desc||'')+' '+(s.spec||''))+'</option>'}).join('')+'</select><div id="v154Lg"></div>');
@@ -20246,7 +20247,7 @@ function pmComp(){
   var M=pmPlanMachines(),T=today(),sch=M.map(function(m){return pmScheduledMonths(m)});
   PMPLAN_MONTHS.forEach(function(mo){var t=0,d=0,on=0,ov=0;
    M.forEach(function(m,i){if(sch[i].indexOf(mo)<0)return;var r=pmPlanGet(mo,m);if(!r.planned&&!r.actual)return;if(r.planned&&r.planned>T&&!r.actual)return;
-    t++;if(r.actual){d++;if(!r.planned||r.actual<=r.planned)on++}else ov++});
+    t++;if(r.actual&&!r.partial){d++;if(!r.planned||r.actual<=r.planned)on++}else ov++});
    if(t){o.months.push({mo:mo,t:t,d:d,on:on,ov:ov});o.tot+=t;o.done+=d;o.ontime+=on;o.over+=ov}});
  }catch(e){console.warn('v156 pmComp',e)}
  return o;
@@ -22641,6 +22642,7 @@ window.openEmpLoginList=function(){
   document.head.appendChild(s)}
  function box(html){css();var el=document.getElementById('v236Box');if(!el){el=document.createElement('div');el.id='v236Box';document.body.appendChild(el);el.addEventListener('click',function(e){if(e.target===el)el.remove()})}el.innerHTML='<div class="vb">'+html+'</div>';return el}
  function close(){var e=document.getElementById('v236Box');if(e)e.remove()}
+ window.mmsBox=box;window.mmsBoxClose=close;
  function tt(m){var d=document.createElement('div');d.textContent=m;d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0e2238;color:#fff;padding:9px 16px;border-radius:20px;z-index:99999;font-size:13px;border:1px solid #2a4a6b';document.body.appendChild(d);setTimeout(function(){d.remove()},3200)}
  function gsKick(){try{if(typeof gsSchedule==='function')gsSchedule()}catch(e){}}
 
@@ -22806,7 +22808,7 @@ window.openEmpLoginList=function(){
   var NMS=['january','february','march','april','may','june','july','august','september','october','november','december'];function moYM(l){var p=String(l).split(' ');return p[1]+'-'+String(NMS.indexOf(p[0].toLowerCase())+1).padStart(2,'0')}
   var cur=selMo||mos.find(function(m){return moYM(m)===T.slice(0,7)})||mos[0];
   function cell(mo,m){var r=pmPlanGet(mo,m);return r}
-  var rows=mos.map(function(mo){var t=0,d=0,on=0,late=0,ld=0,ov=0;M.forEach(function(m){if(pmScheduledMonths(m).indexOf(mo)<0)return;var r=cell(mo,m);if(!r.planned&&!r.actual)return;if(r.planned&&r.planned>T&&!r.actual)return;t++;if(r.actual){d++;if(!r.planned||r.actual<=r.planned)on++;else{late++;ld+=dayDiff(r.actual,r.planned)}}else ov++});return {mo:mo,t:t,d:d,on:on,late:late,avgLate:late?ld/late:0,ov:ov}}).filter(function(x){return x.t});
+  var rows=mos.map(function(mo){var t=0,d=0,on=0,late=0,ld=0,ov=0;M.forEach(function(m){if(pmScheduledMonths(m).indexOf(mo)<0)return;var r=cell(mo,m);if(!r.planned&&!r.actual)return;if(r.planned&&r.planned>T&&!r.actual)return;t++;if(r.actual&&!r.partial){d++;if(!r.planned||r.actual<=r.planned)on++;else{late++;ld+=dayDiff(r.actual,r.planned)}}else ov++});return {mo:mo,t:t,d:d,on:on,late:late,avgLate:late?ld/late:0,ov:ov}}).filter(function(x){return x.t});
   var tot=rows.reduce(function(a,x){a.t+=x.t;a.d+=x.d;a.on+=x.on;a.ov+=x.ov;return a},{t:0,d:0,on:0,ov:0});
   var det=[];M.forEach(function(m){if(pmScheduledMonths(m).indexOf(cur)<0)return;var r=cell(cur,m);if(!r.planned&&!r.actual)return;var delay=r.actual?(r.planned?Math.max(0,dayDiff(r.actual,r.planned)):0):(r.planned&&r.planned<T?dayDiff(T,r.planned):0);det.push({m:m.machineNumber,n:m.machineName||'',p:r.planned||'',a:r.actual||'',delay:delay,st:r.actual?(delay>0?'Late':'On time'):(r.planned&&r.planned<T?'Overdue':'Upcoming')})});
   det.sort(function(a,b){return b.delay-a.delay});
@@ -22840,6 +22842,144 @@ window.openEmpLoginList=function(){
 
  }
  addBtns();
+})();
+</script>
+<script type="text/mms-defer" id="v242-insights">
+/* v242: Machine Health Score, Planned vs Breakdown, Spare Forecast + Dead stock, Vendor Rating, BD form me pichla breakdown hint */
+(function(){
+ function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+ function arr(x){return Array.isArray(x)?x:[]}
+ function tdy(){return __ymdL(new Date())}
+ function dd(a,b){return Math.round((new Date(a+'T00:00:00')-new Date(b+'T00:00:00'))/864e5)}
+ function addDays(d,n){var x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return __ymdL(x)}
+ function mNo(v){return String(v||'').split(' — ')[0].trim()}
+ function N(v){var n=Number(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0}
+ function money(n){return '₹'+Math.round(n||0).toLocaleString('en-IN')}
+ function fd(d){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));return m?m[3]+'-'+m[2]+'-'+m[1]:(d||'')}
+ var NMS=['january','february','march','april','may','june','july','august','september','october','november','december'];
+ function moYM(l){var p=String(l).split(' ');var i=NMS.indexOf(String(p[0]||'').toLowerCase());return i<0?'':p[1]+'-'+String(i+1).padStart(2,'0')}
+ function openBox(h){if(typeof window.mmsBox==='function')return window.mmsBox(h);alert('Module abhi load nahi hua, thodi der baad try karo.');return null}
+ function pill(t,c){var col={g:['#0f5132','#c6f1d9'],y:['#7a5200','#ffe9a8'],r:['#842029','#ffd0d0'],n:['#17324d','#d9e6f2']}[c||'n'];return '<span style="display:inline-block;padding:2px 9px;border-radius:99px;font-weight:800;font-size:12px;background:'+col[1]+'!important;color:'+col[0]+'!important">'+t+'</span>'}
+ function bdCost(r){try{return typeof bdSpareCostOf==='function'?N(bdSpareCostOf(r)):0}catch(e){return 0}}
+ function tiles(a){return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0">'+a.map(function(x){return '<div class="cdc" style="padding:10px"><div style="font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:.4px">'+x[0]+'</div><div style="font-size:22px;font-weight:800;color:#6fcaff">'+x[1]+'</div></div>'}).join('')+'</div>'}
+ function head(title,extra){return '<h3>'+title+'</h3><div class="st noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'+(extra||'')+'<button type="button" class="secondary" id="v242P">🖨 Print</button><button type="button" class="secondary" id="v242X">✕ Band</button></div>'}
+ function wire(el){var x=el.querySelector('#v242X'),p=el.querySelector('#v242P');if(x)x.onclick=function(){if(window.mmsBoxClose)window.mmsBoxClose()};if(p)p.onclick=function(){window.print()}}
+
+ /* ============ 1) MACHINE HEALTH + PLANNED vs BREAKDOWN ============ */
+ function healthData(days){
+  var T=tdy(),from=addDays(T,-days),M=(typeof MACHINE_MASTER!=='undefined'&&Array.isArray(MACHINE_MASTER))?MACHINE_MASTER:[];
+  var bd={};arr(data.bd).forEach(function(r){if(!r||!r.date||r.date<from||r.date>T)return;var k=mNo(r.machineNumber||r.machine);if(!k)return;var o=bd[k]||(bd[k]={n:0,h:0,c:0,last:''});o.n++;o.h+=N(r.hours);o.c+=bdCost(r);if(r.date>o.last)o.last=r.date});
+  var mos=(typeof PMPLAN_MONTHS!=='undefined'&&Array.isArray(PMPLAN_MONTHS))?PMPLAN_MONTHS:[];
+  function pmFor(m){var t=0,d=0,ov=0;try{if(typeof pmPlanGet!=='function'||typeof pmScheduledMonths!=='function')return {t:0,d:0,ov:0};var sch=pmScheduledMonths(m);
+    mos.forEach(function(mo){if(sch.indexOf(mo)<0)return;var r=pmPlanGet(mo,m);if(!r||(!r.planned&&!r.actual))return;if(r.planned&&r.planned>T&&!r.actual)return;var ref=r.actual||r.planned;if(ref&&ref<from)return;t++;if(r.actual&&!r.partial)d++;else ov++})}catch(e){}return {t:t,d:d,ov:ov}}
+  var seen={},rows=[];
+  function add(no,name){if(!no||seen[no])return;seen[no]=1;var b=bd[no]||{n:0,h:0,c:0,last:''},pm=pmFor(no);
+   var bp=Math.min(40,b.n*8),dp=Math.min(25,Math.round(b.h*2)),pp=pm.t?Math.min(35,Math.round((1-pm.d/pm.t)*35)):0;
+   var sc=Math.max(0,100-bp-dp-pp);rows.push({no:no,name:name||'',n:b.n,h:b.h,c:b.c,last:b.last,pm:pm,sc:sc,bp:bp,dp:dp,pp:pp})}
+  M.forEach(function(m){add(String(m.machineNumber||'').trim(),m.machineName)});
+  Object.keys(bd).forEach(function(k){add(k,'')});
+  rows.sort(function(a,b){return a.sc-b.sc||b.n-a.n});
+  return rows;
+ }
+ function grade(sc){return sc>=80?['Good','g']:sc>=60?['Watch','y']:['Critical','r']}
+ function plannedVsBd(){
+  var T=tdy(),out=[],d=new Date();d.setDate(1);
+  var M=(typeof pmPlanMachines==='function')?pmPlanMachines():[],mos=(typeof PMPLAN_MONTHS!=='undefined')?PMPLAN_MONTHS:[];
+  for(var i=5;i>=0;i--){var x=new Date(d.getFullYear(),d.getMonth()-i,1),ym=__ymdL(x).slice(0,7);
+   var bdn=0,bdh=0;arr(data.bd).forEach(function(r){if(r&&String(r.date||'').slice(0,7)===ym){bdn++;bdh+=N(r.hours)}});
+   var pmn=0;try{mos.forEach(function(mo){if(moYM(mo)!==ym)return;M.forEach(function(m){if(pmScheduledMonths(m).indexOf(mo)<0)return;var r=pmPlanGet(mo,m);if(r&&r.actual)pmn++})})}catch(e){}
+   out.push({ym:ym,pm:pmn,bd:bdn,h:bdh,pct:(pmn+bdn)?Math.round(pmn*100/(pmn+bdn)):null})}
+  return out;
+ }
+ window.mmsHealth=function(days){
+  days=days||180;var rows=healthData(days),pv=plannedVsBd();
+  var red=rows.filter(function(r){return r.sc<60}).length,yel=rows.filter(function(r){return r.sc>=60&&r.sc<80}).length;
+  var tb=rows.reduce(function(a,r){a.n+=r.n;a.h+=r.h;a.c+=r.c;return a},{n:0,h:0,c:0});
+  var per=[[90,'90 din'],[180,'6 mahine'],[365,'1 saal']].map(function(p){return '<button type="button" class="secondary" data-d="'+p[0]+'"'+(p[0]===days?' style="outline:2px solid #6fcaff"':'')+'>'+p[1]+'</button>'}).join('');
+  var el=openBox(head('🩺 Machine Health Score',per)+
+   tiles([['Machines',rows.length],['Critical (<60)',red],['Watch (60-79)',yel],['Breakdowns',tb.n],['Downtime hrs',Math.round(tb.h*10)/10],['Spare cost',money(tb.c)]])+
+   '<div class="sec">Machine wise (sabse kharab pehle)</div><table><tr><th>Machine</th><th>Naam</th><th>BD</th><th>Downtime h</th><th>Spare cost</th><th>PM done</th><th>PM overdue</th><th>Last BD</th><th>Score</th></tr>'+
+   rows.map(function(r){var g=grade(r.sc);return '<tr><td><b>'+E(r.no)+'</b></td><td>'+E(r.name)+'</td><td>'+r.n+'</td><td>'+(Math.round(r.h*10)/10)+'</td><td>'+(r.c?money(r.c):'—')+'</td><td>'+(r.pm.t?r.pm.d+'/'+r.pm.t:'—')+'</td><td>'+(r.pm.ov?pill(r.pm.ov,'r'):'0')+'</td><td>'+(r.last?fd(r.last):'—')+'</td><td>'+pill(r.sc+' '+g[0],g[1])+'</td></tr>'}).join('')+'</table>'+
+   '<div class="sec">Planned vs Breakdown (pichle 6 mahine)</div><table><tr><th>Mahina</th><th>PM hue</th><th>Breakdown</th><th>Downtime h</th><th>Planned %</th></tr>'+
+   pv.map(function(x){return '<tr><td>'+x.ym+'</td><td>'+x.pm+'</td><td>'+x.bd+'</td><td>'+(Math.round(x.h*10)/10)+'</td><td>'+(x.pct==null?'—':pill(x.pct+'%',x.pct>=60?'g':x.pct>=40?'y':'r'))+'</td></tr>'}).join('')+'</table>'+
+   '<div style="font-size:12px;opacity:.85;margin-top:10px;line-height:1.5">Score = 100 − (breakdown × 8, max 40) − (downtime ghante × 2, max 25) − (PM adhura/overdue % × 35). 80+ Good, 60–79 Watch, 60 se kam Critical. Planned % = PM hue / (PM hue + breakdown); jitna zyada utna behtar.</div>');
+  if(el){wire(el);el.querySelectorAll('button[data-d]').forEach(function(b){b.onclick=function(){window.mmsHealth(+b.getAttribute('data-d'))}})}
+ };
+
+ /* ============ 2) SPARE FORECAST + DEAD STOCK ============ */
+ function fcData(lead){
+  var T=tdy(),win=180,from=addDays(T,-win),rows=[],dead=[];
+  arr(data.spares).forEach(function(sp){if(!sp||!sp.desc||typeof window.mmsLedgerRows!=='function')return;var L;try{L=window.mmsLedgerRows(sp)}catch(e){return}
+   var used=0,last='';L.mv.forEach(function(m){if(m.t==='Issue'&&m.q<0){if(m.d>=from)used+=-m.q;if(m.d>last)last=m.d}});
+   var av=0;try{av=N(inventoryAvailableQty(sp))}catch(e){av=N(sp.qty)}
+   if(used>0){var rate=used/win,days=av>0?Math.floor(av/rate):0;rows.push({sp:sp,av:av,min:N(sp.min),used:used,pm:rate*30,days:days,order:addDays(T,Math.max(0,days-lead))})}
+   else if(av>0&&(!last||last<from))dead.push({sp:sp,av:av,val:av*N(sp.unitPrice),last:last})});
+  rows.sort(function(a,b){return a.days-b.days});dead.sort(function(a,b){return b.val-a.val});return {rows:rows,dead:dead};
+ }
+ window.mmsForecast=function(lead){
+  lead=lead||15;var f=fcData(lead),low=f.rows.filter(function(r){return r.days<30}).length,dv=f.dead.reduce(function(s,r){return s+r.val},0);
+  var sel=[7,15,30].map(function(n){return '<button type="button" class="secondary" data-l="'+n+'"'+(n===lead?' style="outline:2px solid #6fcaff"':'')+'>Lead '+n+' din</button>'}).join('');
+  var el=openBox(head('📦 Spare Forecast',sel)+tiles([['Use ho rahe spares',f.rows.length],['30 din se kam',low],['Dead stock items',f.dead.length],['Dead stock value',money(dv)]])+
+   '<div class="sec">Kitne din chalega (pichle 180 din ke use se)</div>'+(f.rows.length?'<table><tr><th>Spare</th><th>Stock</th><th>Min</th><th>Use / mahina</th><th>Kitne din</th><th>Order kab tak</th></tr>'+
+   f.rows.slice(0,60).map(function(r){var c=r.days<15?'r':r.days<30?'y':r.days<60?'n':'g';return '<tr><td>'+E((r.sp.code?r.sp.code+' ':'')+r.sp.desc+(r.sp.spec?' '+r.sp.spec:''))+'</td><td>'+r.av+'</td><td>'+r.min+'</td><td>'+(Math.round(r.pm*10)/10)+'</td><td>'+pill(r.days+' din',c)+'</td><td>'+(r.days<=lead?pill('Abhi order',"r"):fd(r.order))+'</td></tr>'}).join('')+'</table>':'<div style="opacity:.8">Abhi tak spare use ka record nahi hai, forecast nahi ban sakta.</div>')+
+   '<div class="sec">Dead stock (180 din se koi use nahi)</div>'+(f.dead.length?'<table><tr><th>Spare</th><th>Stock</th><th>Value</th><th>Last use</th></tr>'+f.dead.slice(0,25).map(function(r){return '<tr><td>'+E((r.sp.code?r.sp.code+' ':'')+r.sp.desc+(r.sp.spec?' '+r.sp.spec:''))+'</td><td>'+r.av+'</td><td>'+(r.val?money(r.val):'—')+'</td><td>'+(r.last?fd(r.last):'kabhi nahi')+'</td></tr>'}).join('')+'</table>':'<div style="opacity:.8">Koi dead stock nahi.</div>')+
+   '<div style="font-size:12px;opacity:.85;margin-top:10px;line-height:1.5">Forecast = abhi ka available stock ÷ pichle 180 din ka roz ka average use. "Order kab tak" = jis din stock khatam hoga us se Lead time pehle.</div>');
+  if(el){wire(el);el.querySelectorAll('button[data-l]').forEach(function(b){b.onclick=function(){window.mmsForecast(+b.getAttribute('data-l'))}})}
+ };
+
+ /* ============ 3) VENDOR RATING ============ */
+ function vendData(){
+  var T=tdy(),V={};
+  arr(data.sparePurchase).forEach(function(r){if(!r)return;var v=String(r.vendor||'').trim();if(!v)return;var o=V[v]||(V[v]={v:v,ord:0,rec:0,ontime:0,judged:0,fill:0,fillN:0,lead:0,leadN:0,spend:0,open:0,late:0});o.ord++;
+   if(r.status==='Received'&&r.recDate){o.rec++;var st=r.sentDate||r.poDate||r.ordDate||r.reqDate,ld=st?dd(r.recDate,st):null;if(ld!=null&&ld>=0){o.lead+=ld;o.leadN++}
+    var ok=r.expDate?(r.recDate<=r.expDate):(ld!=null?ld<=14:null);if(ok!=null){o.judged++;if(ok)o.ontime++}
+    var q=N(r.qty),rq=N(r.recQty)||q;if(q>0){o.fill+=Math.min(1,rq/q);o.fillN++}o.spend+=N(r.cost)}
+   else if(r.status&&r.status!=='Received'&&r.status!=='Cancelled'&&(r.po||r.sentDate||r.poDate)){o.open++;if(r.expDate&&r.expDate<T)o.late++}});
+  return Object.keys(V).map(function(k){var o=V[k];o.otp=o.judged?Math.round(o.ontime*100/o.judged):null;o.fr=o.fillN?Math.round(o.fill*100/o.fillN):null;o.al=o.leadN?Math.round(o.lead/o.leadN*10)/10:null;
+   o.sc=(o.otp==null&&o.fr==null)?null:Math.round((o.otp==null?o.fr:o.otp)*0.6+(o.fr==null?o.otp:o.fr)*0.4);return o}).sort(function(a,b){return (b.sc==null?-1:b.sc)-(a.sc==null?-1:a.sc)||b.ord-a.ord});
+ }
+ window.mmsVendors=function(){
+  var rows=vendData(),late=rows.reduce(function(s,r){return s+r.late},0);
+  var el=openBox(head('🏭 Vendor Rating')+tiles([['Vendors',rows.length],['Open orders',rows.reduce(function(s,r){return s+r.open},0)],['Late open orders',late],['Total spend',money(rows.reduce(function(s,r){return s+r.spend},0))]])+
+   (rows.length?'<table><tr><th>Vendor</th><th>Orders</th><th>Mila</th><th>On-time</th><th>Qty fill</th><th>Avg lead (din)</th><th>Spend</th><th>Open / late</th><th>Rating</th></tr>'+
+   rows.map(function(r){var c=r.sc==null?'n':r.sc>=80?'g':r.sc>=60?'y':'r';return '<tr><td><b>'+E(r.v)+'</b></td><td>'+r.ord+'</td><td>'+r.rec+'</td><td>'+(r.otp==null?'—':r.otp+'%')+'</td><td>'+(r.fr==null?'—':r.fr+'%')+'</td><td>'+(r.al==null?'—':r.al)+'</td><td>'+(r.spend?money(r.spend):'—')+'</td><td>'+r.open+(r.late?' / '+pill(r.late,'r'):' / 0')+'</td><td>'+(r.sc==null?'—':pill(r.sc,c))+'</td></tr>'}).join('')+'</table>':'<div style="opacity:.8;margin:10px 0">Abhi Spare Purchase mein vendor ke saath koi order nahi hai.</div>')+
+   '<div style="font-size:12px;opacity:.85;margin-top:10px;line-height:1.5">Rating = On-time % × 0.6 + Qty fill % × 0.4. On-time: Received date ≤ Expected date (agar Expected nahi bhari to PO se 14 din ke andar). Sirf Received orders ginte jaate hain.</div>');
+  if(el)wire(el);
+ };
+
+ /* ============ 4) BREAKDOWN FORM: pichla breakdown hint ============ */
+ (function(){var s=document.createElement('style');s.id='v242Css';s.textContent='#bdPrevHint .bdph{margin-top:6px;padding:8px 10px;border-radius:10px;font-size:12.5px;line-height:1.45;background:#eef6ff;border:1px solid #b9d6f2;color:#17324d}#bdPrevHint .bdph.bad{background:#fff1f0;border-color:#f3b6b0;color:#8a1f17}#bdPrevHint .bdph.ok{background:#effaf3;border-color:#b6e2c6;color:#0f5132}';document.head.appendChild(s)})();
+ function bdHint(){
+  var s=document.getElementById('bd_machine');if(!s)return;var mn=mNo(s.value),host=document.getElementById('bdPrevHint');
+  if(!host){host=document.createElement('div');host.id='bdPrevHint';s.parentNode.appendChild(host)}
+  if(!mn){host.innerHTML='';return}
+  var cur=null;try{if(typeof edit!=='undefined'&&edit&&edit.bd!=null)cur=data.bd[edit.bd]}catch(e){}
+  var list=arr(data.bd).filter(function(r){return r&&r!==cur&&r.date&&mNo(r.machineNumber||r.machine)===mn}).sort(function(a,b){return String(b.date).localeCompare(String(a.date))});
+  if(!list.length){host.innerHTML='<div class="bdph ok">✔ Is machine ka pehle koi breakdown record nahi hai.</div>';return}
+  var l=list[0],T=tdy(),n90=list.filter(function(r){return dd(T,r.date)<=90}).length;
+  host.innerHTML='<div class="bdph'+(n90>=3?' bad':'')+'">🕘 Pichla breakdown: <b>'+fd(l.date)+'</b> ('+Math.max(0,dd(T,l.date))+' din pehle) — '+E(l.reason||'')+(l.action?' → '+E(l.action):'')+'<br>Pichle 90 din mein <b>'+n90+'</b> breakdown'+(n90>=3?' ⚠ baar-baar ho raha hai, RCA zaroor bharo':'')+'</div>';
+ }
+ document.addEventListener('change',function(e){if(e.target&&e.target.id==='bd_machine')bdHint()},true);
+ ['editBreakdown','clearBreakdown'].forEach(function(n){try{var o=eval(n);if(typeof o==='function'&&!o.__v242){var w=function(){var r=o.apply(this,arguments);setTimeout(bdHint,80);return r};w.__v242=1;window[n]=w}}catch(e){}});
+ window.mmsBdHint=bdHint;
+
+ /* ============ 5) phone alerts ============ */
+ var cache={t:0,r:0,f:0};
+ function refresh(){if(Date.now()-cache.t<60000)return;cache.t=Date.now();try{cache.r=healthData(180).filter(function(r){return r.sc<60}).length}catch(e){cache.r=0}try{cache.f=fcData(15).rows.filter(function(r){return r.days<30}).length}catch(e){cache.f=0}}
+ window.mmsExtraAlerts=window.mmsExtraAlerts||[];
+ window.mmsExtraAlerts.push(function(add){refresh();
+  add('🩺','Machine Health: Critical machines',cache.r,cache.r,function(){window.mmsHealth()});
+  add('📦','Spare 30 din se kam chalega',cache.f,cache.f,function(){window.mmsForecast()});
+ });
+
+ /* ============ dashboard buttons ============ */
+ function addBtns(){
+  var d=document.getElementById('dashboard');if(!d||document.getElementById('v242Bar'))return;
+  var bar=window.mmsBar&&window.mmsBar();if(!bar)return;var mk=document.createElement('span');mk.id='v242Bar';mk.style.display='none';bar.appendChild(mk);
+  [['🩺 Machine Health',function(){window.mmsHealth()}],['📦 Spare Forecast',function(){window.mmsForecast()}],['🏭 Vendor Rating',window.mmsVendors]].forEach(function(x){var b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=x[0];b.onclick=x[1];bar.appendChild(b)});
+ }
+ addBtns();setInterval(addBtns,4000);
+ setTimeout(bdHint,1500);
 })();
 </script>
 <style id="v237-theme">
