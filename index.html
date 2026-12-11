@@ -2540,7 +2540,7 @@ function mttrRecordInfo(){
  el.innerHTML=keys.length?('Saved records: '+keys.map(k=>{const t=mttrRecords[k].__savedAt;const ds=t?new Date(t).toLocaleDateString('en-GB'):'';return '<b>'+esc(k)+'</b>'+(ds?' ('+ds+')':'')}).join(', ')):'Saved records: none';
 }
 function toggleMTTREdit(){
- if(!mmsGuardEdit('bd'))return;
+ if(!mmsGuardEdit('mttr'))return;
  if(mttrEditMode){
   const a=mttrStats();
   document.querySelectorAll('.mttr-edit-input').forEach(inp=>{
@@ -2562,6 +2562,7 @@ function toggleMTTREdit(){
  }
 }
 function resetMTTROverrides(){
+ if(!mmsGuardDelete('mttr'))return;
  if(!confirm('Reset all manual edits on this MTTR/MTBF report back to automatic calculation from Breakdown records?'))return;
  mttrOverrides={};saveMTTROverrides();mttrEditMode=false;
  const btn=document.getElementById('mttrEditBtn');if(btn)btn.textContent='✏️ Edit Report';
@@ -5356,6 +5357,11 @@ function mmRemoveMachine(){
 <button onclick="MMS.selectAllPerms(true,true)">Select All</button>
 <button onclick="MMS.selectAllPerms(false,false)">Clear All</button>
 <button onclick="MMS.selectAllPerms(true,false)">Save Only (No Delete)</button>
+<button onclick="MMS.selectAllPerms(false,false)" title="Sirf dekh sake, kuch badal na sake">👁 View Only</button>
+<select id="mmsPermPreset" title="Kaam ke hisab se ready access"><option value="">Workflow preset...</option><option value="operator">👷 Production Operator</option><option value="tech">🛠️ Maintenance Technician</option><option value="store">📦 Store / Purchase</option><option value="elec">⚡ Electrical / Utility</option><option value="quality">🎯 Quality / CQI-9</option><option value="auditor">🔍 Auditor (view only)</option></select><button onclick="MMS.applyPreset()">Apply Preset</button>
+<button onclick="MMS.permShowAll(false)" title="Jis module me is user ko koi access nahi, use sidebar se chhupa do" style="background:#fff3e0;border-color:#f0c78a">🙈 Hide No-Access Modules</button><button onclick="MMS.permShowAll(true)">👁 Show All</button>
+<button onclick="MMS.accessMatrix()">📊 Access Matrix</button>
+<select id="mmsPermCopy" title="Kisi aur user ka access copy karo"></select><button onclick="MMS.copyUserPerms()">📋 Copy Access</button>
 <button onclick="MMS.deleteUserAccount()" style="background:#fdecea;color:#c0392b;border-color:#e6b3ad">🗑 Delete User</button>
 </div>
 <div class="mrw-admin-row"><b style="font-size:12px">🔧 Maintenance Request slip — is user ka kaam:</b>
@@ -5363,8 +5369,10 @@ function mmRemoveMachine(){
 <input id="mmsPermFullName" placeholder="Poora naam (slip par auto aayega)" style="min-width:190px">
 <input id="mmsPermEcode" placeholder="E-Code" style="min-width:90px">
 <button onclick="mrSaveUserProfile()">💾 Save MR Profile</button></div>
-<div id="mmsPermGrid" style="max-height:260px;overflow:auto;border:1px solid #ddd;border-radius:8px"></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0"><input id="mmsPermSearch" placeholder="🔎 Module dhundo..." oninput="MMS.filterPermGrid()" style="min-width:180px"><span id="mmsPermCount" style="font-size:11px;color:#555"></span></div>
+<div id="mmsPermGrid" style="max-height:340px;overflow:auto;border:1px solid #ddd;border-radius:8px"></div>
 <button style="margin-top:8px" onclick="MMS.saveUserPerms()">💾 Save Module Access</button>
+<div id="mmsPermMatrix" style="overflow:auto;max-height:340px;margin-top:8px"></div>
 </div>
 <div class="mms-box" style="grid-column:1/-1"><h3>✅ Approval Access (Role × Module)</h3><div class="sub">Which role can approve / verify which module. Only roles with a tick see the "Pending Approvals" popup and the Approve / Verify button (the server also checks this for SAT, TUS, TC and MR; the PM Check Sheet is checked in the app only). Admin hamesha allowed hai. Koi bhi record apne preparer / technician se approve nahi hota - ye rule alag se hamesha lagta hai.</div>
 <div id="mmsApprMatrix" style="overflow:auto;margin:8px 0"></div><div style="margin:8px 0"><button onclick="mmsAccSummary()">📋 Kaun kya kar sakta hai (Checked / Verified)</button></div><div id="mmsAccSum" style="overflow:auto;margin:8px 0"></div>
@@ -5487,15 +5495,19 @@ const MMS_MODULES=[
   {key:'dsoot',label:'SQF De-sooting PM Sheet (FMT-MNT-04)'},
   {key:'tus',label:'TUS Survey (FR-HT-43)'},
   {key:'furnChk',label:'Furnace Leak/Quench/Atmosphere (FR-HT-44)'},
-  {key:'contingency',label:'Contingency Plan (FMT-HT-45)'}
+  {key:'contingency',label:'Contingency Plan (FMT-HT-45)'},
+  {key:'mttr',label:'MTTR / MTBF Report (Edit / Reset)'},
+  {key:'att',label:'Employee Attendance (Employee List)'}
 ];
+/* naye module key: purane users ko pehle jaisa access mile (mttr = unka Breakdown access; att = sirf Admin/role default) */
+const MMS_SEED_FROM={mttr:'bd'};
 function mmsBlankPerms(){let o={};MMS_MODULES.forEach(m=>o[m.key]={save:false,edit:false,delete:false});return o}
 function mmsFullPerms(){let o={};MMS_MODULES.forEach(m=>o[m.key]={save:true,edit:true,delete:true});return o}
 function mmsDefaultPermsForRole(role){
  if(role==='Admin')return mmsFullPerms();
- if(role==='Technician'){let o=mmsBlankPerms();MMS_MODULES.forEach(m=>{if(['meeting','powerCost','hpsebBill'].indexOf(m.key)<0){o[m.key].save=true;o[m.key].edit=true;}});return o}
+ if(role==='Technician'){let o=mmsBlankPerms();MMS_MODULES.forEach(m=>{if(['meeting','powerCost','hpsebBill','att'].indexOf(m.key)<0){o[m.key].save=true;o[m.key].edit=true;}});return o}
  if(role==='Operator'){let o=mmsBlankPerms();o.mr.save=true;o.mr.edit=true;return o}
- if(role==='Supervisor'){let o=mmsBlankPerms();MMS_MODULES.forEach(m=>{if(['meeting','powerCost','hpsebBill'].indexOf(m.key)<0){o[m.key].save=true;o[m.key].edit=true;}});return o}
+ if(role==='Supervisor'){let o=mmsBlankPerms();MMS_MODULES.forEach(m=>{if(['meeting','powerCost','hpsebBill','att'].indexOf(m.key)<0){o[m.key].save=true;o[m.key].edit=true;}});return o}
  return mmsBlankPerms();
 }
 const defaultUsers=[
@@ -5510,7 +5522,7 @@ function mmsNormalizeUsers(list){
   if(u.p!==undefined&&!u.h){mmsSetPw(u,u.p);changed=true}
   if(!u.id){u.id='usr-'+u.u;changed=true}
   if(!u.perms||typeof u.perms!=='object'){u.perms=mmsDefaultPermsForRole(u.role);changed=true}
-  else{MMS_MODULES.forEach(m=>{if(!u.perms[m.key]){u.perms[m.key]={save:false,edit:false,delete:false};changed=true}else if(u.perms[m.key].edit===undefined){u.perms[m.key].edit=!!u.perms[m.key].save;changed=true}});}
+  else{MMS_MODULES.forEach(m=>{if(!u.perms[m.key]){const src=MMS_SEED_FROM[m.key]&&u.perms[MMS_SEED_FROM[m.key]];u.perms[m.key]=src?{save:!!src.save,edit:src.edit!==undefined?!!src.edit:!!src.save,delete:!!src.delete}:{save:false,edit:false,delete:false};changed=true}else if(u.perms[m.key].edit===undefined){u.perms[m.key].edit=!!u.perms[m.key].save;changed=true}});}
  });
  return changed;
 }
@@ -6457,19 +6469,65 @@ function populatePermUserSelect(){
  let sel=document.getElementById('mmsPermUser');if(!sel)return;
  let us=users();let cur=sel.value;
  sel.innerHTML=us.map(u=>`<option value="${esc2(u.u)}">${esc2(u.u)} (${esc2(u.role)})</option>`).join('');
+ const cp=document.getElementById('mmsPermCopy');if(cp)cp.innerHTML='<option value="">Copy from user...</option>'+us.map(u=>`<option value="${esc2(u.u)}">${esc2(u.u)} (${esc2(u.role)})</option>`).join('');
  if(cur&&us.some(u=>u.u===cur))sel.value=cur;
  loadUserPerms();
 }
+const MMS_VIEW_TARGET={critical:'criticalSpares',utility:'maintUtility',tc:'thermocouple',cal:'calibration',meeting:'meetingLog',att:'empList'};
+const MMS_VIEW_ONLY=[{key:'vw_reports',label:'Reports (Daily / Monthly / Yearly)'},{key:'vw_pmYearly',label:'Yearly PM Calendar'},{key:'vw_amcPlan',label:'AMC Service Plan (Month-wise)'}];
+/* kaam ki khaas actions: default allowed; tick hata do to us user ke liye button band */
+const MMS_ACTIONS=[{key:'act_export',label:'⬇ Excel / CSV Download (module tools)'},{key:'act_stockAdj',label:'✏️ Stock Adjust (manual stock badlana)'},{key:'act_unlisted',label:'🆕 Unlisted Spares tool (naye spare list me jodna)'},{key:'act_purImport',label:'📥 SAP Excel Import (Spare Purchase)'}];
+const MMS_GROUPS=[['⚡ Utility & Energy',['pf','pc','dg','airCompressor','hpsebBill','powerCost']],['🔧 Maintenance',['mr','bd','mttr','mh','mm','meeting']],['🗓 Preventive & Daily Checks',['pmMaster','pmMonthly','pm','ptm','dsm','dsoot']],['📦 Spare Parts & Stores',['spares','critical','utility','sparePurchase']],['🎯 Quality & CQI-9',['tc','cal','satReport','satTemp','oxyMV','oxyImp','oxyRep','tus','furnChk','contingency']],['📑 AMC & Service',['amc','amcLog']],['👥 Employee',['att']]];
+const MMS_PRESETS={
+ operator:{full:['mr','ptm','dsm'],act:['act_export']},
+ tech:{full:MMS_MODULES.map(m=>m.key).filter(k=>['meeting','powerCost','hpsebBill','att'].indexOf(k)<0),act:['act_export','act_stockAdj','act_unlisted']},
+ store:{full:['spares','critical','sparePurchase','utility'],act:['act_export','act_stockAdj','act_unlisted','act_purImport']},
+ elec:{full:['pf','pc','dg','airCompressor','utility','powerCost','hpsebBill','amc','amcLog'],act:['act_export']},
+ quality:{full:['tc','cal','satReport','satTemp','oxyMV','oxyImp','oxyRep','tus','furnChk','contingency'],act:['act_export']},
+ auditor:{full:[],act:['act_export']}};
 function renderPermGrid(perms,disabled){
  let el=document.getElementById('mmsPermGrid');if(!el)return;
  perms=perms||mmsBlankPerms();
- el.innerHTML='<table style="width:100%;border-collapse:collapse;font-size:11px">'+
-  '<tr><th style="text-align:left;padding:4px 6px">Module</th><th style="padding:4px 6px">Save / Update</th><th style="padding:4px 6px">Edit</th><th style="padding:4px 6px">Delete</th></tr>'+
-  MMS_MODULES.map(m=>`<tr><td style="padding:4px 6px;border-top:1px solid #e3e3e3">${esc2(m.label)}</td>`+
-    `<td style="text-align:center;border-top:1px solid #e3e3e3"><input type="checkbox" data-mod="${m.key}" data-kind="save" ${perms[m.key]&&perms[m.key].save?'checked':''} ${disabled?'disabled':''}></td>`+
-    `<td style="text-align:center;border-top:1px solid #e3e3e3"><input type="checkbox" data-mod="${m.key}" data-kind="edit" ${perms[m.key]&&(perms[m.key].edit!==undefined?perms[m.key].edit:perms[m.key].save)?'checked':''} ${disabled?'disabled':''}></td>`+
-    `<td style="text-align:center;border-top:1px solid #e3e3e3"><input type="checkbox" data-mod="${m.key}" data-kind="delete" ${perms[m.key]&&perms[m.key].delete?'checked':''} ${disabled?'disabled':''}></td></tr>`
-  ).join('')+'</table>';
+ const td='style="text-align:center;border-top:1px solid #e3e3e3"',dis=disabled?'disabled':'';
+ const cb=(m,k,on)=>`<td ${td}><input type="checkbox" data-mod="${m}" data-kind="${k}" ${on?'checked':''} ${dis} onchange="MMS.permCount()"></td>`;
+ const row=m=>{const p=perms[m.key]||{};return `<tr data-lbl="${esc2(m.label.toLowerCase())}" data-g="${m.g!==undefined?m.g:''}"><td style="padding:4px 6px;border-top:1px solid #e3e3e3">${esc2(m.label)}</td>`+
+    cb(m.key,'view',p.view!==false)+cb(m.key,'save',!!p.save)+cb(m.key,'edit',p.edit!==undefined?p.edit:p.save)+cb(m.key,'delete',!!p.delete)+'</tr>'};
+ const by={};MMS_MODULES.forEach(m=>by[m.key]=m);const used={};
+ let body='';
+ MMS_GROUPS.forEach((g,gi)=>{const ms=g[1].map(k=>by[k]).filter(Boolean);if(!ms.length)return;ms.forEach(m=>used[m.key]=1);
+  body+=`<tr class="mms-gh"><td colspan="5" style="background:#eef2f8;padding:5px 6px;font-weight:700;color:#0b2545">${g[0]} <button type="button" ${dis} style="font-size:10px;padding:1px 6px;margin-left:6px" onclick="MMS.permGroup(${gi},true)">all Save+Edit</button> <button type="button" ${dis} style="font-size:10px;padding:1px 6px" onclick="MMS.permGroup(${gi},false)">clear</button></td></tr>`+ms.map(m=>row(Object.assign({g:gi},m))).join('')});
+ const rest=MMS_MODULES.filter(m=>!used[m.key]);
+ if(rest.length)body+='<tr class="mms-gh"><td colspan="5" style="background:#eef2f8;padding:5px 6px;font-weight:700">Other</td></tr>'+rest.map(row).join('');
+ const one=m=>{const p=perms[m.key];return `<tr data-lbl="${esc2(m.label.toLowerCase())}"><td style="padding:4px 6px;border-top:1px solid #e3e3e3">${esc2(m.label)}</td>`+cb(m.key,'view',!(p&&p.save===false))+'<td '+td+'>—</td><td '+td+'>—</td><td '+td+'>—</td></tr>'};
+ body+='<tr class="mms-gh"><td colspan="5" style="background:#eef2f8;padding:5px 6px;font-weight:700;color:#0b2545">📄 View-only pages (Show / Hide)</td></tr>'+MMS_VIEW_ONLY.map(one).join('');
+ body+='<tr class="mms-gh"><td colspan="5" style="background:#eef2f8;padding:5px 6px;font-weight:700;color:#0b2545">🎛 Khaas actions (tick = allowed)</td></tr>'+MMS_ACTIONS.map(one).join('');
+ el.innerHTML='<table id="mmsPermTbl" style="width:100%;border-collapse:collapse;font-size:11px"><tr style="position:sticky;top:0;background:#f4f6fa;z-index:1"><th style="text-align:left;padding:4px 6px">Module</th><th style="padding:4px 6px" title="Tick = dikhega, tick hata do = is user ko hide">👁 Show / Hide</th><th style="padding:4px 6px">Save / Update</th><th style="padding:4px 6px">Edit</th><th style="padding:4px 6px">Delete</th></tr>'+body+'</table>';
+ permFilter();permCount();
+}
+function permShowAll(all){document.querySelectorAll('#mmsPermGrid input[data-kind="view"]').forEach(c=>{if(c.disabled)return;const m=c.getAttribute('data-mod');if(all||m.indexOf('vw_')===0||m.indexOf('act_')===0){if(all)c.checked=true;return}const q=k=>{const e=document.querySelector('#mmsPermGrid input[data-mod="'+m+'"][data-kind="'+k+'"]');return e&&e.checked};c.checked=q('save')||q('edit')||q('delete')});permCount();if(!all)alert('Jin modules me koi bhi access nahi, wo hide ho gaye. Check karke "Save Module Access" dabao.')}
+function permGroup(gi,on){document.querySelectorAll('#mmsPermTbl tr[data-g="'+gi+'"] input').forEach(c=>{if(c.disabled)return;const k=c.getAttribute('data-kind');if(k==='save'||k==='edit')c.checked=on;if(k==='delete'&&!on)c.checked=false});permCount()}
+function applyPreset(){
+ const v=(document.getElementById('mmsPermPreset')||{}).value;if(!v)return alert('Pehle workflow preset chuno.');
+ const pr=MMS_PRESETS[v],pm=mmsBlankPerms();
+ pr.full.forEach(k=>{if(pm[k]){pm[k].save=true;pm[k].edit=true}});
+ MMS_ACTIONS.forEach(a=>{if(pr.act.indexOf(a.key)<0)pm[a.key]={save:false,edit:true,delete:false}});
+ renderPermGrid(pm,false);
+ alert('Preset grid me laga diya. Dekh lo, phir "Save Module Access" dabao.');
+}
+function accessMatrix(){
+ const us=users().filter(u=>u.role!=='Admin'),el=document.getElementById('mmsPermMatrix');if(!el)return;
+ if(!us.length){el.innerHTML='<div class="sub">Admin ke alawa koi user nahi.</div>';return}
+ const L=(p)=>{if(!p)return'<span style="color:#bbb">–</span>';const e=p.edit!==undefined?p.edit:p.save;return (p.save?'S':'')+(e?'E':'')+(p.delete?'D':'')||'<span style="color:#bbb">–</span>'};
+ el.innerHTML='<div class="sub">S = Save, E = Edit, D = Delete. Hide = page chhupa hua.</div><table style="border-collapse:collapse;font-size:11px"><tr><th style="text-align:left;padding:3px 6px;position:sticky;left:0;background:#fff">Module</th>'+us.map(u=>`<th style="padding:3px 6px">${esc2(u.u)}<br><small>${esc2(u.role)}</small></th>`).join('')+'</tr>'+
+  MMS_MODULES.map(m=>`<tr><td style="padding:3px 6px;border-top:1px solid #e3e3e3;position:sticky;left:0;background:#fff">${esc2(m.label)}</td>`+us.map(u=>{const p=(u.perms||{})[m.key];return `<td style="text-align:center;border-top:1px solid #e3e3e3;padding:3px 6px">${L(p)}${p&&p.view===false?' <small style="color:#b00">Hide</small>':''}</td>`}).join('')+'</tr>').join('')+'</table>';
+}
+function permFilter(){const q=((document.getElementById('mmsPermSearch')||{}).value||'').trim().toLowerCase();document.querySelectorAll('#mmsPermTbl tr[data-lbl]').forEach(r=>{r.style.display=!q||r.getAttribute('data-lbl').indexOf(q)>=0?'':'none'})}
+function permCount(){const n=k=>document.querySelectorAll('#mmsPermGrid input[data-kind="'+k+'"]:checked').length,h=document.querySelectorAll('#mmsPermGrid input[data-kind="view"]:not(:checked)').length,e=document.getElementById('mmsPermCount');if(e)e.textContent='Save: '+n('save')+' · Edit: '+n('edit')+' · Delete: '+n('delete')+' · Hidden pages: '+h}
+function copyUserPerms(){
+ const sel=document.getElementById('mmsPermCopy'),cur=document.getElementById('mmsPermUser');if(!sel||!sel.value)return alert('Pehle jis user se copy karna hai use chuno.');
+ const us=users(),src=us.find(x=>x.u===sel.value);if(!src)return alert('User nahi mila.');
+ renderPermGrid(src.role==='Admin'?mmsFullPerms():src.perms,false);
+ alert('"'+src.u+'" ka access grid me aa gaya. Check karke "Save Module Access" dabao ('+(cur?cur.value:'')+' ke liye).');
 }
 function loadUserPerms(){
  let sel=document.getElementById('mmsPermUser');if(!sel)return;
@@ -6516,8 +6574,11 @@ function saveUserPerms(){
  let perms=mmsBlankPerms();
  document.querySelectorAll('#mmsPermGrid input[type=checkbox]').forEach(cb=>{
   let m=cb.getAttribute('data-mod'),kind=cb.getAttribute('data-kind');
-  if(perms[m])perms[m][kind]=cb.checked;
+  if(m.indexOf('vw_')===0||m.indexOf('act_')===0){perms[m]=perms[m]||{save:true,edit:true,delete:false};perms[m].save=cb.checked;return}
+  if(!perms[m])return;
+  if(kind==='view'){perms[m].view=cb.checked}else perms[m][kind]=cb.checked;
  });
+ MMS_VIEW_ONLY.concat(MMS_ACTIONS).forEach(v=>{if(perms[v.key]&&perms[v.key].save!==false)delete perms[v.key]});
  u.perms=perms;localStorage.setItem(USERS_KEY,JSON.stringify(us));audit('USER_PERMS','system',u.u);
  alert('Module access saved for '+u.u+'.');
 }
@@ -7671,7 +7732,7 @@ window.addEventListener('load',function(){gsSchedule(1500)});
 Object.assign(window,{mmsOpenAuditCenter,mmsACRender,mmsToggleAuditor,mmsActAdd,mmsActClose,mmsReviewPrint,mmsReviewHtml,mmsRestoreDeleted,mmsOpenActions,mmsApprAllowed,mmsAccSummary,mmsApprRender,mmsApprSave,mmsApprReset,openEmpImport,empRunImport,empRenderList,empPrintList,empEdit,empEditSave,empDelete,empRestoreDeleted,openDesigUsers,empRunDesigUsers,empAllRows,empFiltered,empBuildRows,session,users});
 /* v241: photo module (alag script) ko ye chahiye - pehle ye IIFE ke andar chhupe the, isliye Drive photo upload kabhi chalta hi nahi tha */
 window.mmsSrvCall=mmsSrvCall;window.mmsSrvToken=mmsSrvToken;window.gsCfg=gsCfg;window.mmsDiagnoseServer=mmsDiagnoseServer;
-window.MMS={fillLoginIds:mmsFillLoginIds,empImport:openEmpImport,reauth:mmsReauthToken,audit:audit,setPin,gsDiag,gsRebuildReports,gsSync,gsConfigure,gsTogglePrimary,gsResetState,login,logout,backup,restore,exportExcel,validate,refreshAudit,exportAudit,addFY,applyFY,queueSync,clearSyncQueue,refreshKPIs,openTools,closeTools,changePassword,manageUsers,populatePermUserSelect,loadUserPerms,selectAllPerms,saveUserRoleLabel,saveUserPerms,deleteUserAccount};
+window.MMS={permShowAll:permShowAll,applyPreset:applyPreset,accessMatrix:accessMatrix,permGroup:permGroup,copyUserPerms:copyUserPerms,filterPermGrid:permFilter,permCount:permCount,fillLoginIds:mmsFillLoginIds,empImport:openEmpImport,reauth:mmsReauthToken,audit:audit,setPin,gsDiag,gsRebuildReports,gsSync,gsConfigure,gsTogglePrimary,gsResetState,login,logout,backup,restore,exportExcel,validate,refreshAudit,exportAudit,addFY,applyFY,queueSync,clearSyncQueue,refreshKPIs,openTools,closeTools,changePassword,manageUsers,populatePermUserSelect,loadUserPerms,selectAllPerms,saveUserRoleLabel,saveUserPerms,deleteUserAccount};
 window.addEventListener('load',()=>{setBadge();let s=session();if(s){document.getElementById('mmsLogin').classList.add('hidden');}else document.getElementById('mmsLogin').classList.remove('hidden');initFY();refreshKPIs();gsRenderPrimaryUI();});
 })();
 document.addEventListener('DOMContentLoaded',function(){utilityNormalizeData();seedUtilityExcel2024Items();setv('mu_log_date',utilityToday());setv('mu_item_sno',nextUtilitySno());renderMaintUtility();if(typeof initAirCompressor==='function')initAirCompressor();});
@@ -23478,6 +23539,68 @@ window.openEmpLoginList=function(){
           fin('Received', '✅ PO ' + po + ': ' + L.length + ' item Received' + (added ? ' · ' + added + ' ka stock Inventory me add' : '')); } });
     }
   };
+})();
+</script>
+<script>
+/* ===== v254 System Tools upgrade: per-user page Show/Hide enforcement + Health Check ===== */
+(function(){
+ var TG={critical:'criticalSpares',utility:'maintUtility',tc:'thermocouple',cal:'calibration',meeting:'meetingLog',att:'empList'};
+ function sess(){try{return JSON.parse(localStorage.getItem('htp_mms_session_v1')||'null')}catch(e){return null}}
+ function users(){try{return JSON.parse(localStorage.getItem('htp_mms_users_v1')||'[]')||[]}catch(e){return []}}
+ function hiddenSet(){
+  var s=sess();if(!s||s.role==='Admin')return {};
+  var u=users().find(function(x){return x&&x.u===s.u});if(!u||!u.perms)return {};
+  var h={};Object.keys(u.perms).forEach(function(k){var p=u.perms[k];if(!p)return;
+   if(k.indexOf('vw_')===0){if(p.save===false)h[k.slice(3)]=1}else if(p.view===false)h[TG[k]||k]=1});
+  return h}
+ function apply(){
+  wrapNav();var h=hiddenSet();
+  [].forEach.call(document.querySelectorAll('.app-sidebar .tab[data-target]'),function(b){
+   var t=b.getAttribute('data-target'),hide=!!h[t];
+   if(hide){if(b.style.display!=='none'){b.style.display='none';b.setAttribute('data-vhide','1')}}
+   else if(b.getAttribute('data-vhide')){b.style.display='';b.removeAttribute('data-vhide')}});
+  /* dashboard cards / quick links jo hidden page par jaate hain */
+  [].forEach.call(document.querySelectorAll('[onclick*="navigateApp("],[onclick*="showTab("],[onclick*="amcGo("]'),function(b){
+   if(b.closest('.app-sidebar'))return;var m=/(?:navigateApp|showTab|amcGo)\(\s*['"]([A-Za-z0-9_]+)['"]/.exec(b.getAttribute('onclick')||'');
+   if(!m)return;if(h[m[1]]){if(b.style.display!=='none'){b.style.display='none';b.setAttribute('data-vhide','1')}}else if(b.getAttribute('data-vhide')){b.style.display='';b.removeAttribute('data-vhide')}});
+  /* abhi khula page hide kar diya gaya ho to dashboard par bhejo */
+  var act=document.querySelector('.panel.active');if(act&&h[act.id]&&act.id!=='dashboard'&&_nav){try{_nav('dashboard',document.querySelector('.app-sidebar .tab[data-target="dashboard"]'))}catch(e){}}
+  [].forEach.call(document.querySelectorAll('.app-sidebar .nav-group'),function(g){
+   var tabs=[].slice.call(g.querySelectorAll('.tab[data-target]'));
+   if(!tabs.length)return;var all=tabs.every(function(b){return b.style.display==='none'});
+   if(all){g.style.display='none';g.setAttribute('data-vhide','1')}else if(g.getAttribute('data-vhide')){g.style.display='';g.removeAttribute('data-vhide')}})}
+ var _nav=null;
+ function wrapNav(){if(_nav||typeof window.navigateApp!=='function')return;var o=window.navigateApp;_nav=o;
+  window.navigateApp=function(t,b){if(t&&hiddenSet()[t]){alert('Is page ka access aapke account me band hai. Admin se baat karo.');return false}return o.apply(this,arguments)}}
+ window.mmsViewApply=apply;setInterval(function(){try{apply()}catch(e){console.warn('view apply',e)}},1500);document.addEventListener('DOMContentLoaded',apply);
+ /* khaas actions: perms['act_*'].save===false ho to button band (capture phase me rok dete hain) */
+ function actDenied(k){var s=sess();if(!s||s.role==='Admin')return false;var u=users().find(function(x){return x&&x.u===s.u});var p=u&&u.perms&&u.perms[k];return !!(p&&p.save===false)}
+ document.addEventListener('click',function(ev){
+  var t=ev.target;if(!t||!t.closest)return;var k='';
+  var tl=t.closest('.v154tool [data-t]'),dt=tl&&tl.getAttribute('data-t');
+  if(dt==='csv')k='act_export';else if(dt==='adj')k='act_stockAdj';else if(dt==='unl')k='act_unlisted';
+  else{var b=t.closest('button[onclick]');if(b&&/purExcelImport\(/.test(b.getAttribute('onclick')))k='act_purImport'}
+  if(k&&actDenied(k)){ev.stopImmediatePropagation();ev.preventDefault();alert('Is action ka access aapke account me band hai. Admin se baat karo.')}
+ },true);
+ /* ---- Health Check box (System Tools > Data) ---- */
+ window.mmsSysHealth=function(){
+  var out=[],ok=function(t){out.push('✅ '+t)},bad=function(t){out.push('⚠️ '+t)};
+  try{var tot=0;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);tot+=(k.length+(localStorage.getItem(k)||'').length)*2}
+   var mb=tot/1048576;(mb>4?bad:ok)('Browser storage: '+mb.toFixed(2)+' MB use (limit ~5 MB)'+(mb>4?' - backup lo aur purana data saaf karo':''))}catch(e){bad('Storage check nahi hua')}
+  var us=users();ok('Users: '+us.length);
+  var nopw=us.filter(function(u){return !u.h&&!u.p}).map(function(u){return u.u});nopw.length?bad('Bina password wale users: '+nopw.join(', ')):ok('Sabke password set hain');
+  var noacc=us.filter(function(u){if(u.role==='Admin')return false;var p=u.perms||{};return !Object.keys(p).some(function(k){return p[k]&&(p[k].save||p[k].edit||p[k].delete)})}).map(function(u){return u.u});
+  noacc.length?bad('Bina kisi Save/Edit/Delete access ke users: '+noacc.join(', ')):ok('Har user ko kuch na kuch access hai');
+  try{var bk=JSON.parse(localStorage.getItem('htp_v156_backup')||'{}');if(bk.last){var d=Math.floor((Date.now()-new Date(bk.last))/864e5);(d>7?bad:ok)('Last backup: '+new Date(bk.last).toLocaleDateString('en-GB')+' ('+d+' din pehle)')}else bad('Is device se abhi tak backup nahi liya')}catch(e){}
+  try{var m=JSON.parse(localStorage.getItem('htp_mms_gs_meta_v1')||'{}');m.since?ok('Last sync: '+new Date(Number(m.since)||m.since).toLocaleString('en-GB')):bad('Sync abhi tak nahi hua is device par')}catch(e){}
+  ok(navigator.onLine?'Internet: online':'Internet: offline');
+  if(window.caches)caches.keys().then(function(ks){var e=document.getElementById('mmsHealthOut');if(e)e.innerHTML+='<div>✅ App version (cache): '+ks.join(', ')+'</div>'});
+  var e=document.getElementById('mmsHealthOut');if(e)e.innerHTML=out.map(function(x){return '<div style="margin:3px 0">'+x.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>'}).join('')};
+ function inject(){var g=document.querySelector('#mmsUpgradePanel .mms-grid');if(!g||document.getElementById('mmsHealthBox'))return;
+  var b=document.createElement('div');b.className='mms-box';b.id='mmsHealthBox';
+  b.innerHTML='<h3>🩺 Health Check (Data Validation)</h3><button onclick="mmsSysHealth()">Run Health Check</button><div id="mmsHealthOut" style="font-size:12px;margin-top:6px"></div><div class="sub">Storage, users, backup, sync aur app version ek jagah check hota hai.</div>';
+  g.appendChild(b)}
+ document.addEventListener('DOMContentLoaded',function(){setTimeout(inject,800)});
 })();
 </script>
 </body>
