@@ -1842,7 +1842,21 @@ function esc(s){return String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt
 /* ================= UNIT OF MEASUREMENT (UoM) - har quantity wale module ke liye ================= */
 const UOM_GROUPS=[['Count',['Nos','Pcs','Set','Pair','Pkt','Box','Bag','Roll','Bundle','Lot','Sheet','Coil','Reel']],['Length',['Mtr','mm','cm','Ft','Inch']],['Weight',['Kg','Gm','Ton']],['Liquid / Gas',['Ltr','ml','Drum','Can','Bottle','Cylinder']]];
 const UOM_CUSTOM_KEY='htp7_uom_custom_v1';
-function uomCustom(){try{const a=JSON.parse(localStorage.getItem(UOM_CUSTOM_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+/* ===== v253: Custom UoM + Retired machines ab Google Sheet sync (module 'prefs'): har naam apna alag record, taaki do phone par alag jodne se dono bachen ===== */
+function prefsList(){try{if(typeof KEY!=='undefined'&&KEY.prefs&&typeof data!=='undefined'){if(!Array.isArray(data.prefs))data.prefs=load('prefs');return data.prefs}}catch(e){}return null}
+function prefsNames(kind){const L=prefsList();if(!L)return[];const seen={},out=[];L.forEach(function(r){if(!r||r.kind!==kind||!r.name)return;const k=String(r.name).trim().toLowerCase();if(seen[k])return;seen[k]=1;out.push(String(r.name).trim())});return out}
+function prefsAdd(kind,name){name=String(name==null?'':name).trim();if(!name)return false;const L=prefsList();if(!L)return false;const id=kind+':'+name.toLowerCase().replace(/\s+/g,' ');if(L.some(function(r){return r&&r.id===id}))return true;let by='';try{by=(mmsSession()||{}).u||''}catch(e){}L.push({id:id,kind:kind,name:name,at:new Date().toISOString(),by:by});try{persist('prefs')}catch(e){}return true}
+function uomCustom(){
+  let leg=[];try{const a=JSON.parse(localStorage.getItem(UOM_CUSTOM_KEY)||'[]');if(Array.isArray(a))leg=a}catch(e){}
+  if(!prefsList())return leg;
+  try{if(leg.length&&localStorage.getItem('htp7_prefs_uom_migr')!=='1'){leg.forEach(function(n){prefsAdd('uom',n)});localStorage.setItem('htp7_prefs_uom_migr','1')}}catch(e){}   // purani local list ek baar sync me
+  const seen={},out=[];prefsNames('uom').concat(leg).forEach(function(n){const k=String(n).toLowerCase();if(!n||seen[k])return;seen[k]=1;out.push(n)});return out;
+}
+function retiredGet(){let leg=[];try{const a=JSON.parse(localStorage.getItem('htp7_machine_retired')||'[]');if(Array.isArray(a))leg=a}catch(e){}
+  if(!prefsList())return leg;
+  try{if(leg.length&&localStorage.getItem('htp7_prefs_ret_migr')!=='1'){leg.forEach(function(n){prefsAdd('ret',n)});localStorage.setItem('htp7_prefs_ret_migr','1')}}catch(e){}
+  const seen={},out=[];prefsNames('ret').concat(leg).forEach(function(n){const k=String(n).trim().toLowerCase();if(!n||seen[k])return;seen[k]=1;out.push(n)});return out}
+function retiredAdd(no){no=String(no==null?'':no).trim();if(!no)return;try{const a=JSON.parse(localStorage.getItem('htp7_machine_retired')||'[]');if(a.indexOf(no)<0){a.push(no);localStorage.setItem('htp7_machine_retired',JSON.stringify(a))}}catch(e){}prefsAdd('ret',no)}
 function uomSeen(){const t=new Set();try{[data.spares,data.critical,data.sparePurchase,data.utility].forEach(a=>(Array.isArray(a)?a:[]).forEach(r=>{if(r&&r.uom)t.add(String(r.uom))}))}catch(e){}return [...t]}
 function uomOf(r){
   if(!r)return 'Nos';
@@ -1873,7 +1887,7 @@ function uomPick(el){
   if(!n){el.value=el.dataset.prev||'Nos';return}
   const hit=[...el.options].find(o=>o.value.toLowerCase()===n.toLowerCase());
   if(hit){el.value=hit.value;el.dataset.prev=hit.value;return}
-  try{const a=uomCustom();if(a.indexOf(n)<0){a.push(n);localStorage.setItem(UOM_CUSTOM_KEY,JSON.stringify(a))}}catch(e){}
+  try{if(!prefsAdd('uom',n)){const a=uomCustom();if(a.indexOf(n)<0){a.push(n);localStorage.setItem(UOM_CUSTOM_KEY,JSON.stringify(a))}}}catch(e){}
   uomFill(el.id,n);
 }
 function fmtDate(s){if(!s)return '';let [y,m,d]=s.split('-');return `${d}-${m}-${y}`}
@@ -5304,7 +5318,7 @@ function mmRemoveMachine(){
   if(!m)return alert('Machine number not found.');
   if(!confirm(`Are you sure you want to remove machine ${m.machineNumber} — ${m.machineName}?`))return;
   MACHINE_MASTER.splice(MACHINE_MASTER.indexOf(m),1);
-  try{const rl=JSON.parse(localStorage.getItem('htp7_machine_retired')||'[]');if(rl.indexOf(m.machineNumber)<0)rl.push(m.machineNumber);localStorage.setItem('htp7_machine_retired',JSON.stringify(rl))}catch(e){}
+  try{retiredAdd(m.machineNumber)}catch(e){}
   MACHINE_MASTER.forEach((x,i)=>x.sno=i+1);
   if(typeof saveEditableMachineMaster==='function')saveEditableMachineMaster();
   if(typeof PM_MACHINE_CHECKLIST_MAP!=='undefined'){
@@ -5581,7 +5595,7 @@ function audit(action,module,detail){
 }
 try{window.audit=audit}catch(e){}
 /* ===== Naye synced modules: Audit Center lists + Approval Access config (printFmt jaisa: KEY + data runtime par register) ===== */
-const AC_MODS={acAct:'htp7_ac_act_v1',acDel:'htp7_ac_del_v1',acEdit:'htp7_ac_edit_v1',apprCfg:'htp7_appr_cfg_v1',docCtl:'htp7_doc_ctl_v1',att:'htp7_att_v2',empOvr:'htp7_emp_ovr_v2',costCfg:'htp7_cost_cfg_v1',dueDigest:'htp7_due_digest_v1',handover:'htp7_handover_v1',jobs:'htp7_jobs_v1'};
+const AC_MODS={acAct:'htp7_ac_act_v1',acDel:'htp7_ac_del_v1',acEdit:'htp7_ac_edit_v1',apprCfg:'htp7_appr_cfg_v1',docCtl:'htp7_doc_ctl_v1',att:'htp7_att_v2',empOvr:'htp7_emp_ovr_v2',costCfg:'htp7_cost_cfg_v1',dueDigest:'htp7_due_digest_v1',handover:'htp7_handover_v1',jobs:'htp7_jobs_v1',prefs:'htp7_prefs_v1'};
 Object.keys(AC_MODS).forEach(function(m){if(!KEY[m])KEY[m]=AC_MODS[m];if(!Array.isArray(data[m]))data[m]=load(m)});
 // User ne pichhle 20 sec me click/type/touch kiya ho tabhi SAVE audit banega (timer / background persist ka nahi)
 window.__mmsLastUser=0;
@@ -6512,7 +6526,7 @@ const GS_CFG_KEY='htp_mms_gs_cfg_v1',GS_META_KEY='htp_mms_gs_meta_v1';
 // LIVE BACKEND: shared by every browser/device. The token must match Code.gs.
 // Device-local localStorage is still used for cache/state, but the Google Sheet is the shared source.
 const GS_DEFAULT_URL='https://script.google.com/macros/s/AKfycbwhKmOBMXzuIcMOFwFeSyQ32ZBfSOfcc99yv1sfFmElA_TSN6Q8Rf2OSKyUN8I4Bg16/exec';
-const GS_ALL=['pf','pc','dg','mr','mh','pm','bd','spares','critical','tc','cal','utility','airCompressor','machineMaster','users','pmPlan','pmCheck','pmMap', 'audit','meeting','sparePurchase','powerCost','hpsebBill','satReport','satTemp','oxyMV','oxyImp','oxyRep','mttr','amc','amcLog','tus','furnChk','contingency','ptm','dsm','dsoot','dcTpl','dcMeta','printFmt','acAct','acDel','acEdit','apprCfg','docCtl','att','empOvr','costCfg','dueDigest','handover','jobs'];
+const GS_ALL=['pf','pc','dg','mr','mh','pm','bd','spares','critical','tc','cal','utility','airCompressor','machineMaster','users','pmPlan','pmCheck','pmMap', 'audit','meeting','sparePurchase','powerCost','hpsebBill','satReport','satTemp','oxyMV','oxyImp','oxyRep','mttr','amc','amcLog','tus','furnChk','contingency','ptm','dsm','dsoot','dcTpl','dcMeta','printFmt','acAct','acDel','acEdit','apprCfg','docCtl','att','empOvr','costCfg','dueDigest','handover','jobs','prefs'];
 // PM Plan schedule / PM checklists / machine-checklist map pehle localStorage me alag save
 // hote the aur kabhi sync hi nahi hote the - isliye ek device ka PM schedule change dusre
 // device par nahi dikhta tha. Ab inhe bhi upar wale GS_ALL engine se hi sync karte hain.
@@ -6579,7 +6593,7 @@ function gsHashLegacy(str){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0,ch;i<str.
 function gsClean(r){return JSON.stringify(r,function(k,v){if(k==='evidence')return undefined;if(k==='photos'&&Array.isArray(v))return v.filter(function(x){return !/^data:image/.test(String(x||''))});if(k==='sno'&&this&&this.machineNumber!==undefined&&this.costCenter!==undefined&&this.machineName!==undefined)return undefined;/* Machine Master ka S.No. har load par dobara ginta hai - sync ke liye change nahi */if((k==='h'||k==='s'||k==='p')&&this&&typeof this.u==='string'&&this.role!==undefined)return undefined;return v})}
 /* ===== Sheet report tabs: one tab per module (and per month), same columns as the print formats ===== */
 const GS_MONTHLY=['pf','pc','dg','mr','bd','mh','airCompressor','utility','pm','pmPlan','meeting'];
-const GS_MASTERS=['mttr','spares','critical','tc','cal','machineMaster','utility', 'audit','meeting','sparePurchase','powerCost','hpsebBill','satReport','satTemp','oxyMV','oxyImp','oxyRep','amc','amcLog','tus','furnChk','contingency','ptm','dsm','dsoot','dcTpl','dcMeta','printFmt','acAct','acDel','acEdit','apprCfg','docCtl','att','empOvr','costCfg','dueDigest','handover','jobs']; 
+const GS_MASTERS=['mttr','spares','critical','tc','cal','machineMaster','utility', 'audit','meeting','sparePurchase','powerCost','hpsebBill','satReport','satTemp','oxyMV','oxyImp','oxyRep','amc','amcLog','tus','furnChk','contingency','ptm','dsm','dsoot','dcTpl','dcMeta','printFmt','acAct','acDel','acEdit','apprCfg','docCtl','att','empOvr','costCfg','dueDigest','handover','jobs','prefs']; 
 const GS_TAB={pf:'PowerFactor',pc:'PowerCut',dg:'DG',mr:'MaintReq',bd:'Breakdown',mh:'MachHistory',airCompressor:'AirCompressor',utility:'UtilityLog',spares:'SpareParts',critical:'CriticalSpares',tc:'Thermocouple',cal:'Calibration',machineMaster:'MachineMaster', audit:'AuditLog',meeting:'MeetingLog',sparePurchase:'SparePurchase',powerCost:'PowerCost',hpsebBill:'HPSEBLBill',pm:'PMCheckSheet',pmPlan:'PMPlan',satReport:'SATReport',satTemp:'SATTemp',oxyMV:'OxyMV',oxyImp:'OxyImpedance',oxyRep:'OxyReplace',amc:'AMCContracts',amcLog:'AMCServiceLog',tus:'TUSSurvey',furnChk:'FurnaceChecks',contingency:'ContingencyPlan',ptm:'PredictiveCheck',dsm:'DailyShiftCheck',dsoot:'SQFDesootPM',dcTpl:'DCTemplates',dcMeta:'DCSheetInfo',mttr:'MTTR',printFmt:'PrintFormats'};
 const GS_COMPANY='Milestone Gears Ltd. UNIT-7';
 function gsMonthKey(d){d=String(d||'').slice(0,7);return /^\d{4}-\d{2}$/.test(d)?d:''}
@@ -6595,7 +6609,7 @@ function gsRecMonth(mod,r){
  if(mod==='mr')return gsMonthKey(r.pdate||r.mdate||r.hdate)||null;
  if(mod==='utility')return gsIsUtilLog(r)?(gsMonthKey(r.date)||null):'*';
  if(['pf','pc','dg','bd','mh','airCompressor'].indexOf(mod)>=0)return gsMonthKey(r.date)||null;
- if(['spares','critical','tc','cal','machineMaster', 'audit','sparePurchase','powerCost','hpsebBill','satReport','satTemp','oxyMV','oxyImp','oxyRep','mttr','amc','amcLog','tus','furnChk','contingency','ptm','dsm','dsoot','dcTpl','dcMeta','printFmt','acAct','acDel','acEdit','apprCfg','docCtl','costCfg','dueDigest','handover','jobs'].indexOf(mod)>=0)return '*';
+ if(['spares','critical','tc','cal','machineMaster', 'audit','sparePurchase','powerCost','hpsebBill','satReport','satTemp','oxyMV','oxyImp','oxyRep','mttr','amc','amcLog','tus','furnChk','contingency','ptm','dsm','dsoot','dcTpl','dcMeta','printFmt','acAct','acDel','acEdit','apprCfg','docCtl','costCfg','dueDigest','handover','jobs','prefs'].indexOf(mod)>=0)return '*';
  if(mod==='meeting'||mod==='pm')return gsMonthKey(r.date)||null;
  if(mod==='pmPlan')return r.t==='m'?'*':(gsPmKeyMonth(r.k)||null);
  return null;
@@ -7476,7 +7490,7 @@ async function gsSync(auto){
    gsStatus('⏳ Checking server…');
    guardOut=await gsPost(cfg,{token:cfg.token,since:meta.since,changes:[]});   // fail ho to sync ruk jata hai (kuch overwrite nahi hota)
    const srv={};(guardOut&&guardOut.rows||[]).forEach(function(rw){const k=rw.module+'|'+rw.sid;if(!srv[k]||Number(rw.ts)>=Number(srv[k].ts))srv[k]=rw});
-   const GS_SRVWINS=['machineMaster','users','apprCfg','printFmt','dcMeta','dcTpl','docCtl','empOvr','costCfg','dueDigest','handover','jobs'];
+   const GS_SRVWINS=['machineMaster','users','apprCfg','printFmt','dcMeta','dcTpl','docCtl','empOvr','costCfg','dueDigest','handover','jobs','prefs'];
    const keep=[],kept=[];let nConf=0,nReSid=0;const bk=[];const persistMods=new Set();
    changes.forEach(function(c){
     const k=c.module+'|'+c.sid,s0=srv[k];
@@ -7715,7 +7729,7 @@ document.addEventListener('DOMContentLoaded',function(){utilityNormalizeData();s
         let everSynced = false;
         try { const gm = JSON.parse(localStorage.getItem('htp_mms_gs_meta_v1') || 'null'); everSynced = !!(gm && (gm.since > 0 || (gm.base && gm.base.machineMaster && Object.keys(gm.base.machineMaster).length))); } catch (e) { }
         const nk = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        let retired = []; try { retired = JSON.parse(localStorage.getItem('htp7_machine_retired') || '[]').map(nk); } catch (e) { }
+        let retired = []; try { retired = retiredGet().map(nk); } catch (e) { }
         CORE.forEach(orig => {
             const ok = nk(orig.machineNumber);
             // Edit karke number badla ho (origNo) ya user ne machine remove/rename ki ho to usse dobara add nahi karna
@@ -7974,7 +7988,7 @@ function editMachineFromMasterList(machineNo) {
     const oldNo = m.machineNumber;
     if (oldNo !== nn) {
         if (!m.origNo) m.origNo = oldNo;   // asli (purana) number yaad rakho taaki default machine dobara add na ho
-        try { const rl = JSON.parse(localStorage.getItem('htp7_machine_retired') || '[]'); if (rl.indexOf(oldNo) < 0) rl.push(oldNo); localStorage.setItem('htp7_machine_retired', JSON.stringify(rl)); } catch (e) { }
+        try { retiredAdd(oldNo); } catch (e) { }
     }
     m.machineNumber = nn;
     m.machineName = (prompt('Machine Name:', m.machineName) || m.machineName).trim();
@@ -20526,7 +20540,7 @@ window.v157MmDel=function(no){
   var m=MACHINE_MASTER.find(function(x){return String(x.machineNumber).trim()===String(no).trim()});if(!m)return note('Machine not found.',true);
   if(!confirm('Delete machine '+m.machineNumber+' - '+m.machineName+' from Machine Master?\n\nExisting PM / breakdown / history records are kept.'))return;
   MACHINE_MASTER.splice(MACHINE_MASTER.indexOf(m),1);
-  try{var rl=JSON.parse(localStorage.getItem('htp7_machine_retired')||'[]');if(rl.indexOf(m.machineNumber)<0)rl.push(m.machineNumber);localStorage.setItem('htp7_machine_retired',JSON.stringify(rl))}catch(e){}
+  try{retiredAdd(m.machineNumber)}catch(e){}
   MACHINE_MASTER.forEach(function(x,k){x.sno=k+1});
   try{saveEditableMachineMaster()}catch(e){}
   try{if(typeof PM_MACHINE_CHECKLIST_MAP!=='undefined'){delete PM_MACHINE_CHECKLIST_MAP[m.machineNumber];if(typeof savePMMachineChecklistMap==='function')savePMMachineChecklistMap()}}catch(e){}
