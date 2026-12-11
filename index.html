@@ -8315,125 +8315,295 @@ setTimeout(() => {
         panel.id = 'sparePurchase';
         panel.className = 'panel official-module';
         panel.innerHTML = `
-        <div class="card">
+        <div class="card purHero">
             <div class="head">Milestone Gears Ltd. UNIT-7</div>
-            <div class="head2">SPARE PART PURCHASE PLANNING & RECEIPT REGISTER</div>
-            <div class="utility-help"><b>Process:</b> Requirement (Low Stock / Breakdown) ➜ PR Raised (PR No.) ➜ PO Created by Store (PO No.) ➜ PO Sent to Vendor ➜ Material Received (stock auto-update).<br><b>Unit 4 Store:</b> jo part Unit 4 ke Maintenance Store se milta hai uska PR/PO nahi banta - zaroorat par le aao aur <b>🏭 Unit 4 se aaya (direct entry)</b> dabao, seedha Received me chala jayega aur stock Inventory me add ho jayega. (Requirement / PR / PO list me pehle se entry ho aur part abhi laye nahi to uski row par <b>🏭 Unit 4 se lana hai</b> dabao - wo \"Unit 4 se Lana Hai\" list me rahega, le aane par <b>✅ Unit 4 se aa gaya</b> dabao.) Spare Inventory me part par "Unit 4 Store se milta hai = Haan" laga do to wo low stock par Requirement list me aayega hi nahi.</div>
-            <div id="purTabs" class="purPipe"></div>
+            <div class="head2">SPARE PART PURCHASE REGISTER</div>
+            <div class="utility-help"><b>Process:</b> Requirement (Low Stock / Breakdown) ➜ PO (SAP se) ➜ Sent to Vendor ➜ Material Received (stock auto-update).<br><b>SAP Excel Import:</b> SAP ki PO list ka Excel import karo - PO, vendor, amount aur maal aaya ya nahi sab apne aap update ho jata hai.</div>
+            <div id="purTabs"></div>
+            <div id="purBanner"></div>
             <div class="purBar">
-                <button class="primary" onclick="purNew()">➕ New Requirement</button>
-                <button class="secondary" onclick="purchaseUnit4Direct()">🏭 Unit 4 se aaya (direct entry)</button>
+                <button class="primary" onclick="purExcelImport()">📥 SAP Excel Import</button>
+                <button class="secondary" onclick="purNew()">➕ New Requirement</button>
+                <span class="purSpacer"></span>
                 <button class="secondary" onclick="printPurchaseRegister()">🖨️ Print This List</button>
                 <button class="secondary" onclick="printPurchaseRegister('ALL')">🖨️ Print All</button>
-                <span class="purView"><button type="button" id="purVCards" onclick="purSetView('cards')">▦ Cards</button><button type="button" id="purVTable" onclick="purSetView('table')">☰ Table</button></span>
-            </div>
-            <div id="purFormWrap" style="display:none">
-            <div class="form">
-                <input type="hidden" id="pur_id">
-                <div class="field wide purSecH">📝 Step 1 · Requirement</div>
-                <div class="field"><label>Sr. No. (auto)</label><input id="pur_sno" type="number"></div>
-                <div class="field"><label>Part Description / Name <b>*</b></label><input id="pur_desc" placeholder="e.g. Bearing 6205 / Contactor"></div>
-                <div class="field"><label>Specification / Part No.</label><input id="pur_spec" placeholder="e.g. 6205-2Z/C3"></div>
-                <div class="field"><label>Quantity Needed <b>*</b></label><input id="pur_qty" type="number" min="0" step="any" value="1"></div>
-                <div class="field"><label>Unit of Measurement (UoM)</label><select id="pur_uom" onchange="uomPick(this)"></select></div>
-                <div class="field"><label>Urgency Level</label><select id="pur_urgency"><option>Normal</option><option>Urgent</option><option>Critical Breakdown</option></select></div>
-                <div class="field"><label>Requirement Source</label><select id="pur_source"><option>Low Stock</option><option>Breakdown</option><option>Manual</option><option>Unit 4 Store</option></select></div>
-                <div class="field"><label>Machine / Breakdown Ref.</label><input id="pur_ref" placeholder="e.g. SQF - 01 / breakdown date"></div>
-                <div class="field"><label>Requirement Date</label><input id="pur_req_date" type="date"></div>
-                <div class="field"><label>Stage / Status</label><select id="pur_status" onchange="purchaseStatusChanged()"><option value="Planned">1. Requirement (PR not raised)</option><option value="PR Raised">2. PR Raised</option><option value="PO Created">3. PO Created (by Store)</option><option value="Sent to Vendor">4. PO Sent to Vendor</option><option value="Unit 4 Pending">4B. Unit 4 se lana hai (abhi laye nahi)</option><option value="Received">5. Material Received</option><option value="Cancelled">Cancelled</option></select></div>
-                <div class="field wide purSecH pf pf-pr">📄 Step 2 · PR (Purchase Requisition)</div>
-                <div class="field pf pf-pr"><label>PR Number</label><input id="pur_pr_no" placeholder="PR number"></div>
-                <div class="field pf pf-pr"><label>PR Date</label><input id="pur_pr_date" type="date"></div>
-                <div class="field wide purSecH pf pf-po">🧾 Step 3 · PO (Store ne banaya)</div>
-                <div class="field pf pf-po"><label>PO Number</label><input id="pur_po" placeholder="PO-2026-XXXX"></div>
-                <div class="field pf pf-po"><label>PO Date</label><input id="pur_po_date" type="date"></div>
-                <div class="field wide purSecH pf pf-sent">🚚 Step 4 · Vendor ko PO bheja</div>
-                <div class="field pf pf-sent"><label>Vendor / Supplier Name</label><input id="pur_vendor" placeholder="Supplier firm name"></div>
-                <div class="field pf pf-sent"><label>PO Sent to Vendor On</label><input id="pur_sent_date" type="date"></div>
-                <div class="field pf pf-sent"><label>Expected Delivery Date</label><input id="pur_exp_date" type="date"></div>
-                <div class="field wide purSecH pf pf-rec">✅ Step 5 · Material Received</div>
-                <div class="field pf pf-rec"><label>Material Received Date</label><input id="pur_rec_date" type="date"></div>
-                <div class="field pf pf-rec"><label>Quantity Received</label><input id="pur_rec_qty" type="number" min="0" step="any" placeholder="0"></div>
-                <div class="field pf pf-rec"><label>Total Cost (₹)</label><input id="pur_cost" type="number" min="0" step="0.01" placeholder="0.00"></div>
-                <div class="field pf pf-rec"><label>Challan / Invoice No.</label><input id="pur_challan" placeholder="Vendor challan / invoice"></div>
-                <div class="field wide"><label>Remark / Indent Note</label><input id="pur_remark" placeholder="Machine reference or additional notes"></div>
-                <div class="actions wide">
-                    <button class="primary" onclick="savePurchaseRecord()">Save Purchase Record</button>
-                    <button class="secondary" onclick="clearPurchaseForm();purFormStage();purCloseForm()">✖ Cancel</button>
-                </div>
-            </div>
             </div>
         </div>
         <div class="card">
             <div class="utility-help" id="purTabHelp"></div>
             <div class="toolbar">
-                <input id="pur_search" placeholder="Search in this list (part, PO, vendor, remark...)" oninput="renderPurchaseTable()">
+                <input id="pur_search" placeholder="Search (part, PO, vendor, remark...)" oninput="renderPurchaseTable()">
                 <span id="purCount" style="font-weight:bold;align-self:center"></span>
             </div>
-            <div id="purCards" class="purCards"></div>
-            <div class="tablewrap">
-                <table class="tbl">
-                    <thead id="purHead"></thead>
-                    <tbody id="purBody"></tbody>
-                </table>
-            </div>
+            <div id="purMain" class="purMain"></div>
         </div>`;
         mainWrap.appendChild(panel);
     }
     if (typeof renderPurchaseTable === 'function') renderPurchaseTable();
 }, 1200);
 
-// 3. Purchase Module Functions
-let editPurchaseIndex = null;
+// =====================================================================================================
+// v247 SPARE PART PURCHASE (naya module): Requirement -> PO (SAP Excel se) -> Sent to Vendor -> Received
+// Purana PR Raised / Unit 4 flow, Cards/Table view aur unka code hata diya gaya hai.
+// =====================================================================================================
 let purTab = 'Planned';
-let purView = 'cards';
-try { const v = localStorage.getItem('htp_pur_view'); if (v === 'table' || v === 'cards') purView = v; } catch (e) { }
+const PUR_OPEN = ['Planned', 'PR Raised', 'PO Created', 'Sent to Vendor', 'Unit 4 Pending', 'Ordered'];   // PR Raised / Unit 4 Pending / Ordered = purane status (auto-plan duplicate na banaye)
+const PUR_FLOW = ['Planned', 'PO Created', 'Sent to Vendor', 'Received'];
+const PUR_TABS = [
+    { st: 'Planned',        label: 'Requirement',    icon: '📝', color: '#2563eb', help: 'REQUIREMENT: Low stock / Breakdown ki wajah se part chahiye, abhi PO nahi bana. SAP me PO banne par "📥 SAP Excel Import" karo - PO apne aap isi requirement se jud jayega. Chaho to "🧾 PO bana" se PO number khud bhi daal sakte ho.' },
+    { st: 'PO Created',     label: 'PO Created',     icon: '🧾', color: '#0e7490', help: 'PO CREATED: PO ban gaya (SAP me), vendor ko bhejna baaki hai. Vendor ko bhej diya to item ya poore PO par "Sent" dabao.' },
+    { st: 'Sent to Vendor', label: 'Sent to Vendor', icon: '🚚', color: '#b45309', help: 'SENT TO VENDOR: PO vendor ko ja chuka, maal aana baaki hai. Maal aane par item ya poore PO par "Received" dabao (ya SAP Excel import se apne aap).' },
+    { st: 'Received',       label: 'Received',       icon: '✅', color: '#15803d', help: 'RECEIVED: maal company me aa gaya. Stock Spare Inventory me add hota hai (aapke choice se).' },
+    { st: 'Cancelled',      label: 'Cancelled',      icon: '✖',  color: '#6b7280', help: 'CANCELLED: band / cancel kiye gaye records. "Requirement me wapas" se dobara Requirement ban sakta hai.' }
+];
+const PUR_STOCK_OK = {};   // purchase record id -> {avail, min}  (sirf dikhane ke liye, save nahi hota; auto-plan / reconcile use karte hain)
+const purOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+const PUR_UOMS = ['Nos', 'Pcs', 'Set', 'Kg', 'Ltr', 'Mtr', 'Roll', 'Pkt', 'Box', 'Pair', 'Can', 'Ton'];
+function purStatusOf(r) {
+    if (r.status === 'Ordered') return r.vendor ? 'Sent to Vendor' : 'PO Created';
+    if (r.status === 'PR Raised' || r.status === 'Unit 4 Pending') return 'Planned';   // purane stage: ab sirf cleanup tak Requirement me dikhte hain
+    return PUR_TABS.some(t => t.st === r.status) ? r.status : 'Planned';
+}
+// Purane 'Ordered' records ko naye stage me badalna (ek baar)
+function purMigrateLegacy() {
+    let ch = false;
+    (data.sparePurchase || []).forEach(r => {
+        if (!r || typeof r !== 'object') return;
+        if (r.status === 'Ordered') {
+            r.status = r.vendor ? 'Sent to Vendor' : 'PO Created';
+            if (!r.poDate && r.ordDate) r.poDate = r.ordDate;
+            if (r.status === 'Sent to Vendor' && !r.sentDate && r.ordDate) r.sentDate = r.ordDate;
+            ch = true;
+        } else if (r.ordDate && !r.poDate) { r.poDate = r.ordDate; ch = true; }
+    });
+    if (ch && typeof persist === 'function') persist('sparePurchase');
+}
+function purSetTab(st) { purTab = st; renderPurchaseTable(); }
+function purSort(st, a) {
+    const pr = { 'Critical Breakdown': 0, 'Urgent': 1, 'Normal': 2 }, d = x => x || '';
+    if (st === 'Planned') a.sort((x, y) => ((pr[x.urgency] ?? 2) - (pr[y.urgency] ?? 2)) || d(x.reqDate).localeCompare(d(y.reqDate)));
+    else if (st === 'PO Created') a.sort((x, y) => d(x.poDate || x.ordDate).localeCompare(d(y.poDate || y.ordDate)));
+    else if (st === 'Sent to Vendor') a.sort((x, y) => d(x.expDate || '9999').localeCompare(d(y.expDate || '9999')));
+    else if (st === 'Received') a.sort((x, y) => d(y.recDate).localeCompare(d(x.recDate)));
+    else a.sort((x, y) => d(y.reqDate).localeCompare(d(x.reqDate)));
+    return a;
+}
+function purInr(n) { return '₹ ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
 
+// ---------- main screen ----------
+function renderPurchaseTable() {
+    const host = document.getElementById('purMain'); if (!host) return;
+    if (!Array.isArray(data.sparePurchase)) data.sparePurchase = [];
+    purMigrateLegacy();
+    try { purReconcileResolved(); } catch (e) { console.warn('pur reconcile', e); }   // stock theek ho chuke parts ki purani entries band
+    if (!PUR_TABS.some(t => t.st === purTab)) purTab = 'Planned';
+    const all = data.sparePurchase, counts = {}, amt = {};
+    PUR_TABS.forEach(t => { counts[t.st] = 0; amt[t.st] = 0; });
+    all.forEach(r => { const s = purStatusOf(r); counts[s]++; amt[s] += num(r.cost); });
+
+    const tdef = st => PUR_TABS.find(t => t.st === st);
+    const step = (t, k) => `<button type="button" class="purStep${t.st === purTab ? ' on' : ''}" style="--c:${t.color}" onclick="purSetTab('${t.st}')">` +
+        `<span class="n">${k + 1}</span><span class="ic">${t.icon}</span><span class="lb">${t.label}</span><span class="ct">${counts[t.st]}</span>` +
+        (k > 0 && amt[t.st] ? `<span class="am">${purInr(amt[t.st])}</span>` : '') + `</button>`;
+    const tabsEl = document.getElementById('purTabs');
+    if (tabsEl) {
+        const c = tdef('Cancelled');
+        tabsEl.innerHTML = '<div class="purFlow">' + PUR_FLOW.map((st, k) => step(tdef(st), k)).join('<span class="purArr">➜</span>') + '</div>' +
+            `<div class="purSides"><button type="button" class="purSide${purTab === 'Cancelled' ? ' on' : ''}" style="--c:${c.color}" onclick="purSetTab('Cancelled')">${c.icon} ${c.label} <b>${counts.Cancelled}</b></button></div>`;
+    }
+    const old = purOldRecords(), ban = document.getElementById('purBanner');
+    if (ban) ban.innerHTML = old.length ? `<div class="purBan">🧹 <span><b>${old.length}</b> purane record (PR Raised / Unit 4 / Cancelled) abhi bhi hain. Naye module me inki zaroorat nahi.</span><button type="button" class="danger" onclick="purCleanupOld()">Backup lekar hata do</button></div>` : '';
+    setText('purTabHelp', tdef(purTab).help);
+
+    const q = (f('pur_search') || '').toLowerCase();
+    const a = purSort(purTab, all.filter(r => purStatusOf(r) === purTab && (!q || Object.values(r).join(' ').toLowerCase().includes(q))));
+    host.classList.add('po');
+    if (purTab === 'Planned') purReqRender(host, a, q);
+    else if (purTab === 'Cancelled') purCancelRender(host, a, q);
+    else purPoRender(host, a, all, q);
+}
+function purEmpty(q) { return `<div class="purEmpty">${q ? 'Is search me koi record nahi mila.' : 'Is list me abhi koi record nahi hai.'}</div>`; }
+
+// Requirement list
+function purReqRender(host, rows, q) {
+    const all = data.sparePurchase, crit = rows.filter(r => r.urgency === 'Critical Breakdown').length, urg = rows.filter(r => r.urgency === 'Urgent').length, low = rows.filter(r => r.source === 'Low Stock').length;
+    const kpi = `<div class="poKpi"><div class="poK"><b>${rows.length}</b><span>Requirement</span></div><div class="poK${crit ? ' warn' : ''}"><b>${crit}</b><span>Critical Breakdown</span></div><div class="poK${urg ? ' warn' : ''}"><b>${urg}</b><span>Urgent</span></div><div class="poK"><b>${low}</b><span>Low Stock se</span></div></div>`;
+    const body = rows.map((r, n) => {
+        const i = all.indexOf(r), d = purDays(r.reqDate);
+        const chip = r.urgency === 'Critical Breakdown' ? '<span class="poChip bad">🔴 Critical Breakdown</span>' : r.urgency === 'Urgent' ? '<span class="poChip warn">🟠 Urgent</span>' : '';
+        const meta = [r.source ? `<span class="poChip">${esc(r.source)}</span>` : '', r.refInfo ? `<span class="poChip">📂 ${esc(r.refInfo)}</span>` : '', r.reqDate ? `<span class="poChip">📅 ${esc(fmtDate(r.reqDate))}${d !== null ? ' · ' + d + ' din' : ''}</span>` : ''].join('');
+        return `<tr><td>${n + 1}</td><td><b>${esc(r.desc)}</b>${r.spec ? `<small>${esc(r.spec)}</small>` : ''}<div class="poR2" style="margin-top:4px">${chip}${meta}</div>${r.remark ? `<small>${esc(String(r.remark).slice(0, 140))}</small>` : ''}${purStockHint(r)}</td>` +
+            `<td class="r"><b>${esc(String(r.qty))}</b> ${esc(purUom(r))}</td><td><div class="poAct"><button type="button" class="nx" onclick="purchaseMarkPO(${i})">🧾 PO bana</button><button type="button" class="secondary" title="Ye item kisi aur naam se PO me hai - us PO entry se jodo" onclick="purLinkReq('${esc(r.id)}')">🔗 PO se jodo</button><button type="button" class="secondary" onclick="editPurchaseRecord(${i})">✏️</button><button type="button" class="danger" onclick="deletePurchaseRecord(${i})">🗑</button></div></td></tr>`;
+    }).join('');
+    host.innerHTML = kpi + (rows.length ? `<div class="poCard" style="--c:#2563eb"><div class="poBody"><div class="poScroll"><table class="poT stack req"><thead><tr><th>#</th><th>Part</th><th class="r">Qty</th><th></th></tr></thead><tbody>${body}</tbody></table></div></div></div>` : purEmpty(q));
+    setText('purCount', rows.length + ' requirement');
+}
+// Cancelled list
+function purCancelRender(host, rows, q) {
+    const all = data.sparePurchase;
+    const body = rows.map((r, n) => { const i = all.indexOf(r);
+        return `<tr><td>${n + 1}</td><td><b>${esc(r.desc)}</b>${r.spec ? `<small>${esc(r.spec)}</small>` : ''}${r.po ? `<small>PO ${esc(r.po)}</small>` : ''}${r.remark ? `<small>${esc(String(r.remark).slice(0, 140))}</small>` : ''}</td><td class="r"><b>${esc(String(r.qty))}</b> ${esc(purUom(r))}</td>` +
+            `<td><div class="poAct"><button type="button" class="secondary" onclick="purchaseReplan(${i})">↩ Requirement me wapas</button><button type="button" class="danger" onclick="deletePurchaseRecord(${i})">🗑</button></div></td></tr>`; }).join('');
+    host.innerHTML = rows.length ? `<div class="poCard" style="--c:#6b7280"><div class="poBody"><div class="poScroll"><table class="poT stack req"><thead><tr><th>#</th><th>Part</th><th class="r">Qty</th><th></th></tr></thead><tbody>${body}</tbody></table></div></div></div>` : purEmpty(q);
+    setText('purCount', rows.length + ' record(s)');
+}
+
+// ---------- Requirement add / edit (ek hi popup) ----------
+function purFormFields(r) {
+    const st = r ? purStatusOf(r) : 'Planned', v = (k, d) => (r && r[k] != null && r[k] !== '') ? String(r[k]) : (d || '');
+    const F = [
+        { id: 'desc', label: 'Part Description / Name', req: 1, value: v('desc'), ph: 'e.g. Bearing 6205 / Contactor' },
+        { id: 'spec', label: 'Specification / Part No.', value: v('spec'), ph: 'e.g. 6205-2Z/C3', half: 1 },
+        { id: 'qty', label: 'Quantity', type: 'number', req: 1, value: v('qty', '1'), half: 1 },
+        { id: 'uom', label: 'Unit (UoM)', value: r ? purUom(r) : 'Nos', list: PUR_UOMS, half: 1 }
+    ];
+    if (st === 'Planned') F.push(
+        { id: 'urgency', label: 'Urgency', value: v('urgency', 'Normal'), list: ['Normal', 'Urgent', 'Critical Breakdown'], half: 1 },
+        { id: 'source', label: 'Requirement Source', value: v('source', 'Manual'), list: ['Low Stock', 'Breakdown', 'Manual'], half: 1 },
+        { id: 'ref', label: 'Machine / Breakdown Ref.', value: v('refInfo'), ph: 'e.g. SQF - 01', half: 1 },
+        { id: 'reqDate', label: 'Requirement Date', type: 'date', value: v('reqDate', purToday()), half: 1 });
+    else {
+        F.push({ id: 'po', label: 'PO Number', req: 1, value: v('po'), half: 1 }, { id: 'poDate', label: 'PO Date', type: 'date', value: v('poDate') || v('ordDate'), half: 1 },
+            { id: 'vendor', label: 'Vendor / Supplier', value: v('vendor') });
+        if (st === 'Sent to Vendor' || st === 'Received') F.push({ id: 'sentDate', label: 'PO Vendor ko kab bheja', type: 'date', value: v('sentDate'), half: 1 });
+        if (st === 'Sent to Vendor') F.push({ id: 'expDate', label: 'Expected Delivery', type: 'date', value: v('expDate'), half: 1 });
+        F.push({ id: 'cost', label: 'Total Amount (₹)', type: 'number', value: v('cost'), half: 1 });
+        if (st === 'Received') F.push({ id: 'recDate', label: 'Received Date', type: 'date', value: v('recDate'), half: 1 }, { id: 'recQty', label: 'Qty Received', type: 'number', value: v('recQty', v('qty')), half: 1 }, { id: 'challan', label: 'Challan / Invoice No.', value: v('challan'), half: 1 });
+    }
+    F.push({ id: 'remark', label: 'Remark', value: v('remark'), ph: 'optional' });
+    return F;
+}
+function purNew() {
+    if (typeof mmsGuardSave === 'function' && !mmsGuardSave('sparePurchase')) return;
+    purStepModal({ title: 'New Requirement', sub: 'Part chahiye - Low stock / Breakdown / Manual', icon: '📝', color: '#2563eb', ok: '✔ Requirement save karo', fields: purFormFields(null), onOk: v => savePurchaseRecord(v, null) });
+}
+function editPurchaseRecord(i) {
+    if (!purCanEdit()) return;
+    const r = data.sparePurchase[i]; if (!r) return;
+    const st = purStatusOf(r), def = PUR_TABS.find(t => t.st === st) || PUR_TABS[0];
+    purStepModal({ title: 'Edit Record', sub: def.label + ' · Sr. ' + (r.sno ?? ''), icon: '✏️', color: def.color, ok: '✔ Update karo', fields: purFormFields(r), onOk: v => savePurchaseRecord(v, i) });
+}
+function savePurchaseRecord(v, idx) {
+    if (!Array.isArray(data.sparePurchase)) data.sparePurchase = [];
+    const old = idx != null ? data.sparePurchase[idx] : null, st = old ? purStatusOf(old) : 'Planned';
+    const desc = String(v.desc || '').trim(), qty = num(v.qty);
+    if (!desc) return 'Part Description zaroori hai.';
+    if (qty <= 0) return 'Quantity 0 se badi honi chahiye.';
+    for (const k of ['reqDate', 'poDate', 'sentDate', 'expDate', 'recDate']) if (v[k] && !purOk(v[k])) return 'Date sahi bharo.';
+    const r = Object.assign({ status: 'Planned', urgency: 'Normal', source: 'Manual', refInfo: '', reqDate: purToday(), prNo: '', prDate: '', po: '', poDate: '', ordDate: '', vendor: '', sentDate: '', expDate: '', recDate: '', recQty: 0, cost: 0, challan: '' }, old || {},
+        { id: old?.id || 'pur-' + Date.now(), sno: old?.sno || nextPurchaseSno(), desc, spec: String(v.spec || '').trim(), qty, uom: String(v.uom || '').trim() || 'Nos', remark: String(v.remark || '').trim(), updatedAt: new Date().toISOString() });
+    if (st === 'Planned') {
+        r.urgency = ['Normal', 'Urgent', 'Critical Breakdown'].includes(v.urgency) ? v.urgency : 'Normal';
+        r.source = String(v.source || '').trim() || 'Manual'; r.refInfo = String(v.ref || '').trim(); r.reqDate = v.reqDate || purToday();
+    } else {
+        if (!String(v.po || '').trim()) return 'PO Number zaroori hai.';
+        r.po = String(v.po).trim(); r.poDate = v.poDate || ''; r.ordDate = r.poDate; r.vendor = String(v.vendor || '').trim(); r.cost = num(v.cost);
+        if ('sentDate' in v) r.sentDate = v.sentDate || '';
+        if ('expDate' in v) r.expDate = v.expDate || '';
+        if (st === 'Received') { r.recDate = v.recDate || r.recDate || purToday(); r.recQty = num(v.recQty) > 0 ? num(v.recQty) : qty; r.challan = String(v.challan || '').trim(); }
+    }
+    if (idx != null) data.sparePurchase[idx] = r; else data.sparePurchase.push(r);
+    if (typeof persist === 'function') persist('sparePurchase');
+    purTab = purStatusOf(r); renderPurchaseTable();
+    purToast(idx != null ? '✅ Record update ho gaya' : '✅ Requirement save ho gaya');
+}
+function deletePurchaseRecord(i) {
+    if (typeof mmsGuardDelete === 'function' && !mmsGuardDelete('sparePurchase')) return;
+    if (!confirm('Ye purchase record delete karein?')) return;
+    data.sparePurchase.splice(i, 1);
+    if (typeof persist === 'function') persist('sparePurchase');
+    renderPurchaseTable();
+}
+
+// ---------- Requirement -> PO (manual; SAP import se ye apne aap ho jata hai) ----------
+function purchaseMarkPO(i) {
+    if (!purCanEdit()) return;
+    const r = data.sparePurchase[i]; if (!r) return;
+    purStepModal({ title: 'PO Created', sub: 'Requirement ➜ PO · SAP me PO ban gaya', icon: '🧾', color: '#0e7490', rec: r, ok: '✔ PO Created karo',
+        fields: [{ id: 'no', label: 'PO Number', req: 1, value: r.po || '', ph: '70200XXXXX', half: 1 }, { id: 'date', label: 'PO Date', type: 'date', req: 1, value: r.poDate || r.ordDate || purToday(), half: 1 },
+            { id: 'vendor', label: 'Vendor / Supplier (pata ho to)', value: r.vendor || '', ph: 'Supplier firm name' }, { id: 'cost', label: 'PO Amount (₹) (pata ho to)', type: 'number', value: r.cost > 0 ? String(r.cost) : '', half: 1 }],
+        onOk: v => { if (!purOk(v.date)) return 'PO Date sahi bharo.';
+            r.status = 'PO Created'; r.po = v.no; r.poDate = v.date; r.ordDate = v.date; if (v.vendor) r.vendor = v.vendor; if (num(v.cost) > 0) r.cost = num(v.cost); r.updatedAt = new Date().toISOString(); purFinish('PO Created'); } });
+}
+
+// ---------- purane (PR Raised / Unit 4 / Cancelled) records ek baar saaf karna ----------
+function purOldRecords() { return (data.sparePurchase || []).filter(r => r && (r.status === 'PR Raised' || r.status === 'Unit 4 Pending' || r.status === 'Cancelled' || r.fromUnit4)); }
+function purCleanupOld() {
+    if (typeof mmsGuardDelete === 'function' && !mmsGuardDelete('sparePurchase')) return;
+    const L = purOldRecords(); if (!L.length) return;
+    const n = k => L.filter(r => k(r)).length;
+    if (!confirm('Ye ' + L.length + ' purane record hamesha ke liye hat jayenge:\n\n• PR Raised: ' + n(r => r.status === 'PR Raised') + '\n• Unit 4 se lana hai: ' + n(r => r.status === 'Unit 4 Pending') + '\n• Unit 4 se aaye (direct, bina PO): ' + n(r => r.fromUnit4) + '\n• Cancelled: ' + n(r => r.status === 'Cancelled' && !r.fromUnit4) + '\n\nPehle inka backup file (JSON) download ho jayegi. Theek hai?')) return;
+    try {
+        const b = new Blob([JSON.stringify(L, null, 1)], { type: 'application/json' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(b); a.download = 'purchase-purane-records-' + purToday() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch (e) { if (!confirm('Backup file nahi ban saki. Bina backup ke hata dein?')) return; }
+    data.sparePurchase = data.sparePurchase.filter(r => L.indexOf(r) < 0);
+    if (typeof persist === 'function') persist('sparePurchase');
+    renderPurchaseTable(); purToast('🧹 ' + L.length + ' purane record hata diye gaye');
+}
+
+// ---------- Print (PO-wise) ----------
+function printPurchaseRegister(mode) {
+    const all = data.sparePurchase || [], uomTxt = r => esc(String(r.qty)) + ' ' + esc(purUom(r));
+    const sections = (mode === 'ALL' ? PUR_TABS.map(t => t.st) : [purTab]).map(st => {
+        const rows = purSort(st, all.filter(r => purStatusOf(r) === st)), label = PUR_TABS.find(t => t.st === st).label.toUpperCase();
+        let head, body = '';
+        if (st === 'Planned' || st === 'Cancelled') {
+            head = '<th>Sr.No.</th><th>Part Description</th><th>Specification</th><th>Qty</th><th>Urgency</th><th>Source</th><th>Machine / Ref</th><th>Req. Date</th><th>Remark</th>';
+            body = rows.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left"><b>${esc(r.desc)}</b></td><td>${esc(r.spec)}</td><td>${uomTxt(r)}</td><td>${esc(r.urgency || '')}</td><td>${esc(r.source || '')}</td><td>${esc(r.refInfo || '')}</td><td>${esc(fmtDate(r.reqDate))}</td><td style="text-align:left">${esc(r.remark || '')}</td></tr>`).join('');
+        } else {
+            head = '<th>Sr.No.</th><th>Material</th><th>Qty</th><th>Rate</th><th>Amount (₹)</th>' + (st === 'Sent to Vendor' ? '<th>Expected</th>' : st === 'Received' ? '<th>Received On</th>' : '') + '<th>Remark</th>';
+            const groups = {}, order = []; rows.forEach(r => { const k = (r.po || '').trim(); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
+            const nc = st === 'PO Created' ? 6 : 7;
+            order.forEach(k => {
+                const L = groups[k], f = L[0], tot = L.reduce((s, r) => s + num(r.cost), 0);
+                body += `<tr><td colspan="${nc}" style="text-align:left;background:#dde6f3;font-weight:bold">PO ${esc(k || '— (bina PO)')} &nbsp;|&nbsp; ${esc(fmtDate(f.poDate || f.ordDate || ''))} &nbsp;|&nbsp; ${esc(f.vendor || '')} &nbsp;|&nbsp; ${L.length} item &nbsp;|&nbsp; ₹ ${tot.toLocaleString('en-IN')}</td></tr>`;
+                L.forEach((r, i) => { const q = num(r.qty), rt = num(r.rate) || (q ? num(r.cost) / q : 0);
+                    body += `<tr><td>${i + 1}</td><td style="text-align:left"><b>${esc(r.desc)}</b></td><td>${uomTxt(r)}</td><td>${rt ? rt.toLocaleString('en-IN') : ''}</td><td>${num(r.cost) ? Number(r.cost).toLocaleString('en-IN') : ''}</td>` +
+                        (st === 'Sent to Vendor' ? `<td>${esc(fmtDate(r.expDate))}</td>` : st === 'Received' ? `<td>${esc(fmtDate(r.recDate))}</td>` : '') + `<td style="text-align:left">${esc(r.remark || '')}</td></tr>`; });
+            });
+        }
+        return `<div class="sub2">${label} LIST (${rows.length})</div><table><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="9">No records</td></tr>'}</tbody></table>`;
+    }).join('<br>');
+    const w = window.open('', '_blank', 'width=1200,height=800');
+    if (!w) return alert('Please allow pop-ups to print.');
+    w.document.write(`<!doctype html><html><head><title>Spare Part Purchase Register</title><style>
+        @page{size:A4 landscape;margin:8mm}
+        body{font-family:Arial;font-size:10px}
+        .title{text-align:center;font-size:16px;font-weight:bold}
+        .title img{width:16mm;height:12mm;object-fit:contain;vertical-align:middle;margin-right:5mm}
+        .sub{text-align:center;font-size:13px;font-weight:bold;margin:4px 0 10px}
+        .sub2{font-size:12px;font-weight:bold;margin:8px 0 4px}
+        table{width:100%;border-collapse:collapse}
+        th,td{border:1px solid #000;padding:5px;text-align:center}
+        th{background:#eee}
+    </style></head><body>
+    <div class="title"><img src="${typeof APP_LOGO !== 'undefined' ? APP_LOGO : ''}">Milestone Gears Ltd. UNIT-7</div>
+    <div class="sub">SPARE PART PURCHASE REGISTER &nbsp;(REQUIREMENT ➜ PO ➜ VENDOR ➜ RECEIVED)</div>
+    ${sections}
+    <script>window.onload=()=>window.print()<\/script>
+    </body></html>`);
+    w.document.close();
+}
+
+
+// ---- Stock / popup / step helpers (pehle jaise) ----
 function nextPurchaseSno() {
     let list = Array.isArray(data.sparePurchase) ? data.sparePurchase : [];
     return list.reduce((m, r) => Math.max(m, num(r.sno)), 0) + 1;
 }
-
-function clearPurchaseForm() {
-    editPurchaseIndex = null;
-    ['pur_id', 'pur_desc', 'pur_spec', 'pur_po', 'pur_vendor', 'pur_rec_qty', 'pur_cost', 'pur_remark', 'pur_ref', 'pur_pr_no', 'pur_pr_date', 'pur_po_date', 'pur_sent_date', 'pur_exp_date', 'pur_challan'].forEach(id => setv(id, ''));
-    setv('pur_source', 'Manual');
-    setv('pur_sno', nextPurchaseSno());
-    setv('pur_qty', '1');
-    uomFill('pur_uom', 'Nos');
-    setv('pur_urgency', 'Normal');
-    setv('pur_status', 'Planned');
-    setv('pur_req_date', new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10));
-    setv('pur_rec_date', '');
-    let btn = document.querySelector('#purFormWrap .primary');
-    if (btn) btn.textContent = 'Save Purchase Record';
-}
-
-function purchaseStatusChanged() {
-    let st = f('pur_status');
-    try { purFormStage(); } catch (e) { }
-    const today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
-    const fill = (id) => { let e = document.getElementById(id); if (e && !e.value) e.value = today; };
-    if (st === 'PR Raised') fill('pur_pr_date');
-    if (st === 'PO Created') fill('pur_po_date');
-    if (st === 'Sent to Vendor') fill('pur_sent_date');
-    if (st === 'Received') {
-        fill('pur_rec_date');
-        let recQty = document.getElementById('pur_rec_qty');
-        if (recQty && !recQty.value) recQty.value = f('pur_qty') || '1';
-    }
-}
-
-// Received hone par stock Spare Inventory me add karna (pehle save ke andar tha, ab quick "Mark Received" bhi yahi use karta hai)
 function purchaseAddToInventory(r, forced) {
     let addedToInventory = false;
     r.stockAdded = false;
     if (forced !== undefined ? forced : confirm(`Material Received: "${r.desc}" - ${r.recQty} qty.\n\nAdd this qty to the Spare Parts Inventory automatically?\n\nOK = Yes, add stock\nCancel = No (if you have already added the stock to the Inventory / Critical Register yourself - otherwise it will be double counted)`)) {
         // Inventory/Critical sync jis rule se part ko pehchanta hai (spareLinkKey) wahi yahan use karo, warna "6205-2Z" aur "6205 2Z" alag part ban jate the
-        const pKey = spareLinkKey(r.desc, r.spec);
+        // PO entry kisi inventory part se link hai (naam alag ho tab bhi) -> usi part me stock jodo
+        let lDesc = r.desc, lSpec = r.spec;
+        if (r.invKey) { try { const le = purLowEntries().find(x => x.key === r.invKey); if (le) { lDesc = le.desc; lSpec = le.spec; } } catch (e) { } }
+        const pKey = spareLinkKey(lDesc, lSpec);
         let existingSpare = (data.spares || []).find(s => spareLinkKey(s.desc, s.spec) === pKey)
-            || (data.spares || []).find(s => normalizeSpareName(s.desc) === normalizeSpareName(r.desc) && (!r.spec || normalizeSpareName(s.spec) === normalizeSpareName(r.spec)))
-            || (!r.spec ? (data.spares || []).find(s => spareLinkKey(s.desc, '').split('||')[0] === pKey.split('||')[0]) : null);
+            || (data.spares || []).find(s => normalizeSpareName(s.desc) === normalizeSpareName(lDesc) && (!lSpec || normalizeSpareName(s.spec) === normalizeSpareName(lSpec)))
+            || (!lSpec ? (data.spares || []).find(s => spareLinkKey(s.desc, '').split('||')[0] === pKey.split('||')[0]) : null);
         if (existingSpare) {
             let cur = inventoryAvailableQty(existingSpare);
             try { spFifoReconcile(existingSpare); } catch (e) { }
@@ -8445,8 +8615,8 @@ function purchaseAddToInventory(r, forced) {
                 id: 'sp-pur-' + Date.now(),
                 sno: (data.spares || []).length + 1,
                 code: r.po || '',
-                desc: r.desc,
-                spec: r.spec,
+                desc: lDesc,
+                spec: lSpec,
                 make: r.vendor || '',
                 min: 1,
                 max: Math.max(5, r.recQty * 2),
@@ -8471,300 +8641,26 @@ function purchaseAddToInventory(r, forced) {
     }
     return addedToInventory;
 }
-
-function savePurchaseRecord() {
-    if (typeof mmsGuardSave === 'function' && !mmsGuardSave('sparePurchase')) return;
-    if (!Array.isArray(data.sparePurchase)) data.sparePurchase = [];
-
-    let desc = (f('pur_desc') || '').trim();
-    let qty = num(f('pur_qty'));
-    if (!desc) return alert('Part Description is required.');
-    if (qty <= 0) return alert('Quantity Needed must be greater than 0.');
-
-    let oldRecord = editPurchaseIndex !== null ? data.sparePurchase[editPurchaseIndex] : null;
-    let newStatus = f('pur_status') || 'Planned';
-    let recQty = num(f('pur_rec_qty'));
-    let prNo = (f('pur_pr_no') || '').trim(), poNo = (f('pur_po') || '').trim(), vendor = (f('pur_vendor') || '').trim();
-
-    // Process ke hisaab se jo number us stage par milta hai wo zaroori
-    if (newStatus === 'PR Raised' && !prNo) return alert('A PR Number is required for the PR Raised stage.');
-    if (newStatus === 'PO Created' && !poNo) return alert('A PO Number is required for the PO Created stage.');
-    if (newStatus === 'Sent to Vendor' && !poNo) return alert('A PO Number is required before sending the PO to the vendor.');
-    if (newStatus === 'Sent to Vendor' && !vendor) return alert('A Vendor Name is required for the PO Sent to Vendor stage.');
-
-    let r = Object.assign({}, oldRecord || {}, {
-        id: oldRecord?.id || 'pur-' + Date.now(),
-        sno: num(f('pur_sno')) || nextPurchaseSno(),
-        desc,
-        spec: (f('pur_spec') || '').trim(),
-        qty,
-        uom: f('pur_uom') === '__new' ? 'Nos' : (f('pur_uom') || 'Nos'),
-        urgency: f('pur_urgency') || 'Normal',
-        source: f('pur_source') || 'Manual',
-        refInfo: (f('pur_ref') || '').trim(),
-        reqDate: f('pur_req_date'),
-        status: newStatus,
-        prNo,
-        prDate: f('pur_pr_date') || (newStatus === 'PR Raised' ? purToday() : ''),
-        po: poNo,
-        poDate: f('pur_po_date') || (newStatus === 'PO Created' ? purToday() : ''),
-        ordDate: f('pur_po_date') || (newStatus === 'PO Created' ? purToday() : ''),
-        vendor,
-        sentDate: f('pur_sent_date') || (newStatus === 'Sent to Vendor' ? purToday() : ''),
-        expDate: f('pur_exp_date'),
-        recDate: f('pur_rec_date') || (newStatus === 'Received' ? purToday() : ''),
-        recQty: newStatus === 'Received' ? (recQty > 0 ? recQty : qty) : 0,
-        cost: num(f('pur_cost')),
-        challan: (f('pur_challan') || '').trim(),
-        remark: (f('pur_remark') || '').trim(),
-        updatedAt: new Date().toISOString()
-    });
-
-    // Material Received hone par (pehle received nahi tha) stock Spare Inventory me add karne ka option
-    let addedToInventory = false;
-    if (newStatus === 'Received' && (!oldRecord || purStatusOf(oldRecord) !== 'Received')) {
-        addedToInventory = purchaseAddToInventory(r);
-    }
-
-    if (editPurchaseIndex !== null) {
-        data.sparePurchase[editPurchaseIndex] = r;
-    } else {
-        data.sparePurchase.push(r);
-    }
-
-    if (typeof persist === 'function') persist('sparePurchase');
-    clearPurchaseForm();
-    if (PUR_TABS.some(t => t.st === r.status)) purTab = r.status;   // save ke baad usi stage ki list khul jaye
-    renderPurchaseTable();
-    if (typeof renderSparePartsTable === 'function') renderSparePartsTable();
-
-    purCloseForm();
-    alert('Purchase record saved successfully.' + (addedToInventory ? '\n\nSpare stock successfully updated in Inventory!' : ''));
-}
-
-// ---- Process ki alag-alag lists: Requirement -> PR -> PO -> Sent to Vendor -> Received (+ Cancelled) ----
-const PUR_OPEN = ['Planned', 'PR Raised', 'PO Created', 'Sent to Vendor', 'Unit 4 Pending', 'Ordered'];   // 'Ordered' = purana status (auto convert hota hai)
-const PUR_TABS = [
-    { st: 'Planned',        label: 'Requirement',    icon: '📝', color: '#2563eb', help: 'REQUIREMENT: Low stock / Breakdown ki wajah se part chahiye, abhi PR nahi bana. PR banne par "PR Raised" dabao aur PR Number daalo.' },
-    { st: 'PR Raised',      label: 'PR Raised',      icon: '📄', color: '#7c3aed', help: 'PR RAISED: PR Number mil gaya, ab Store PO banayega. PO ban jaye to "PO Created" dabao aur PO Number daalo.' },
-    { st: 'PO Created',     label: 'PO Created',     icon: '🧾', color: '#0e7490', help: 'PO CREATED: Store ne PO bana diya (PO Number mila), vendor ko bhejna baaki hai. Vendor ko bhej diya to "Sent to Vendor" dabao.' },
-    { st: 'Sent to Vendor', label: 'Sent to Vendor', icon: '🚚', color: '#b45309', help: 'SENT TO VENDOR: PO vendor ko bhej diya gaya, maal aana baaki hai. Maal aane par "Mark Received" dabao.' },
-    { st: 'Unit 4 Pending', label: 'Unit 4 se Lana Hai', icon: '🏭', color: '#be185d', help: 'UNIT 4 SE LANA HAI: ye part Unit 4 Maintenance Store me milta hai (PO nahi banta), abhi le kar nahi aaye. Le aao to "Unit 4 se aa gaya" dabao (Qty, date, slip no. poochega) - phir Received me chala jayega aur stock Inventory me add hoga. Part Unit 4 me nahi mila to "Requirement me wapas" dabao.' },
-    { st: 'Received',       label: 'Received',       icon: '✅', color: '#15803d', help: 'RECEIVED: maal company me aa gaya. Stock Spare Inventory me add hota hai.' },
-    { st: 'Cancelled',      label: 'Cancelled',      icon: '✖',  color: '#6b7280', help: 'CANCELLED: band / cancel kiye gaye records (jinka stock Inventory me theek ho gaya wo bhi "Auto-closed" ke saath yahin aate hain). "Re-plan" se wapas Requirement me aa sakte hain.' }
-];
-function purStatusOf(r) {
-    if (r.status === 'Ordered') return r.vendor ? 'Sent to Vendor' : 'PO Created';
-    return PUR_TABS.some(t => t.st === r.status) ? r.status : 'Planned';
-}
-// Purane 'Ordered' records ko naye stage me badalna (ek baar)
-function purMigrateLegacy() {
-    let ch = false;
-    (data.sparePurchase || []).forEach(r => {
-        if (!r || typeof r !== 'object') return;
-        if (r.status === 'Ordered') {
-            r.status = r.vendor ? 'Sent to Vendor' : 'PO Created';
-            if (!r.poDate && r.ordDate) r.poDate = r.ordDate;
-            if (r.status === 'Sent to Vendor' && !r.sentDate && r.ordDate) r.sentDate = r.ordDate;
-            ch = true;
-        } else if (r.ordDate && !r.poDate) { r.poDate = r.ordDate; ch = true; }
-    });
-    if (ch && typeof persist === 'function') persist('sparePurchase');
-}
 function purToday() { return new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10); }
 function purDays(d) {
     if (!d) return null;
     let t = new Date(String(d) + 'T00:00:00').getTime();
     return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
-function purUrg(r, plain) {
-    let bad = r.urgency === 'Urgent' || r.urgency === 'Critical Breakdown';
-    return plain === true || !bad ? esc(r.urgency || '') : `<span style="color:#c0392b;font-weight:bold">${esc(r.urgency)}</span>`;
-}
-const PUR_COLS = (function () {
-    const desc = ['Part Description', (r) => `<b>${esc(r.desc)}</b>`];
-    const spec = ['Specification', (r) => esc(r.spec)];
-    const remark = ['Remark', (r, plain) => esc(r.remark) + purStockHint(r, plain)];
-    const qty = (t) => [t, (r) => `<b>${esc(r.qty)}</b> ${esc(purUom(r))}`];
-    const urg = ['Urgency', purUrg];
-    const src = ['Source', (r) => esc(r.source || 'Manual')];
-    const pr = ['PR No.', (r) => `<b>${esc(r.prNo || '—')}</b>`];
-    const po = ['PO No.', (r) => `<b>${esc(r.po || '—')}</b>`];
-    const vendor = ['Vendor', (r) => esc(r.vendor || '—')];
-    const waiting = (field) => ['Days Waiting', (r) => { let d = purDays(field(r)); return d === null ? '—' : d + ' day(s)'; }];
-    return {
-        Planned:          [desc, spec, qty('Qty Needed'), urg, src, ['Machine / Ref', (r) => esc(r.refInfo || '—')], ['Req. Date', (r) => esc(fmtDate(r.reqDate))], remark],
-        'PR Raised':      [desc, spec, qty('Qty'), urg, src, pr, ['PR Date', (r) => esc(fmtDate(r.prDate)) || '—'], waiting((r) => r.prDate), remark],
-        'PO Created':     [desc, spec, qty('Qty'), pr, po, ['PO Date', (r) => esc(fmtDate(r.poDate || r.ordDate)) || '—'], vendor, waiting((r) => r.poDate || r.ordDate), remark],
-        'Sent to Vendor': [desc, spec, qty('Qty Ordered'), pr, po, vendor, ['Sent On', (r) => esc(fmtDate(r.sentDate)) || '—'],
-            ['Expected Delivery', (r, plain) => {
-                if (!r.expDate) return '—';
-                let late = r.expDate < purToday();
-                let t = esc(fmtDate(r.expDate));
-                return late ? (plain === true ? t + ' (Late)' : `<span style="color:#c0392b;font-weight:bold">⚠ ${t} (Late)</span>`) : t;
-            }], remark],
-        'Unit 4 Pending': [desc, spec, qty('Qty Lani Hai'), urg, ['Machine / Ref', (r) => esc(r.refInfo || '—')], ['Unit 4 se lana tay hua', (r) => esc(fmtDate(r.u4Date)) || '—'], waiting((r) => r.u4Date), remark],
-        Received:         [desc, spec, ['Qty Ordered', (r) => esc(r.qty) + ' ' + esc(purUom(r))], pr, po, ['Vendor / Received From', (r) => r.fromUnit4 ? '<b>🏭 Unit 4 Store</b>' : esc(r.vendor || '—')], ['Received Date', (r) => esc(fmtDate(r.recDate)) || '—'], ['Qty Received', (r) => `<b>${esc(r.recQty)}</b> ${esc(purUom(r))}`], ['Cost (₹)', (r) => r.cost > 0 ? '₹' + Number(r.cost).toFixed(2) : '—'], ['Challan / Invoice / Transfer Slip', (r) => esc(r.challan || '—')], remark],
-        Cancelled:        [desc, spec, ['Qty', (r) => esc(r.qty) + ' ' + esc(purUom(r))], src, pr, po, remark]
-    };
-})();
-function purSort(st, a) {
-    const pr = { 'Critical Breakdown': 0, 'Urgent': 1, 'Normal': 2 };
-    const d = (x) => x || '';
-    if (st === 'Planned') a.sort((x, y) => ((pr[x.urgency] ?? 2) - (pr[y.urgency] ?? 2)) || d(x.reqDate).localeCompare(d(y.reqDate)));
-    else if (st === 'PR Raised') a.sort((x, y) => d(x.prDate).localeCompare(d(y.prDate)));
-    else if (st === 'PO Created') a.sort((x, y) => d(x.poDate || x.ordDate).localeCompare(d(y.poDate || y.ordDate)));
-    else if (st === 'Sent to Vendor') a.sort((x, y) => d(x.expDate || '9999').localeCompare(d(y.expDate || '9999')));
-    else if (st === 'Unit 4 Pending') a.sort((x, y) => ((pr[x.urgency] ?? 2) - (pr[y.urgency] ?? 2)) || d(x.u4Date).localeCompare(d(y.u4Date)));
-    else if (st === 'Received') a.sort((x, y) => d(y.recDate).localeCompare(d(x.recDate)));
-    else a.sort((x, y) => d(y.reqDate).localeCompare(d(x.reqDate)));
-    return a;
-}
-function purSetTab(st) { purTab = st; renderPurchaseTable(); }
-// ===== v189: Purchase UI - workflow pipeline + record cards + stage-wise form =====
-const PUR_FLOW = ['Planned', 'PR Raised', 'PO Created', 'Sent to Vendor', 'Received'];
-function purSetView(v) { purView = v; try { localStorage.setItem('htp_pur_view', v); } catch (e) { } renderPurchaseTable(); }
-function purPipeHtml(counts) {
-    const step = (t, n) => {
-        const on = t.st === purTab, idx = PUR_FLOW.indexOf(t.st);
-        return `<button type="button" class="purStep${on ? ' on' : ''}" style="--c:${t.color}" onclick="purSetTab('${t.st}')">` +
-            `<span class="n">${idx + 1}</span><span class="ic">${t.icon}</span><span class="lb">${t.label}</span><span class="ct">${counts[t.st] || 0}</span></button>`;
-    };
-    const side = (t) => `<button type="button" class="purSide${t.st === purTab ? ' on' : ''}" style="--c:${t.color}" onclick="purSetTab('${t.st}')">${t.icon} ${t.label} <b>${counts[t.st] || 0}</b></button>`;
-    return '<div class="purFlow">' + PUR_FLOW.map(st => step(PUR_TABS.find(t => t.st === st))).join('<span class="purArr">➜</span>') + '</div>' +
-        '<div class="purSides">' + side(PUR_TABS.find(t => t.st === 'Unit 4 Pending')) + side(PUR_TABS.find(t => t.st === 'Cancelled')) + '</div>';
-}
-function purFormStage() {
-    const st = (document.getElementById('pur_status') || {}).value || 'Planned';
-    const lvl = { 'Planned': 0, 'Unit 4 Pending': 0, 'PR Raised': 1, 'PO Created': 2, 'Sent to Vendor': 3, 'Received': 4, 'Cancelled': 0 }[st] || 0;
-    const need = { pr: 1, po: 2, sent: 3, rec: 4 };
-    document.querySelectorAll('#sparePurchase .pf').forEach(el => {
-        const k = (el.className.match(/pf-(pr|po|sent|rec)/) || [])[1];
-        el.style.display = (k && need[k] <= lvl) ? '' : 'none';
-    });
-}
-function purOpenForm() {
-    const w = document.getElementById('purFormWrap'); if (!w) return;
-    w.style.display = ''; purFormStage();
-    setTimeout(() => { try { w.scrollIntoView({ behavior: 'smooth', block: 'start' }); const d = document.getElementById('pur_desc'); if (d) d.focus({ preventScroll: true }); } catch (e) { } }, 30);
-}
-function purCloseForm() { const w = document.getElementById('purFormWrap'); if (w) w.style.display = 'none'; }
-function purNew() {
-    if (typeof mmsGuardSave === 'function' && !mmsGuardSave('sparePurchase')) return;
-    clearPurchaseForm(); purOpenForm();
-}
-function purCardHtml(r, i) {
-    const stage = purStatusOf(r), si = PUR_FLOW.indexOf(stage), def = PUR_TABS.find(t => t.st === stage) || PUR_TABS[0];
-    const today = purToday();
-    const urg = r.urgency === 'Critical Breakdown' ? '<span class="purBadge crit">🔴 Critical Breakdown</span>' : r.urgency === 'Urgent' ? '<span class="purBadge urg">🟠 Urgent</span>' : '';
-    const src = r.source ? `<span class="purBadge src">${esc(r.source)}</span>` : '';
-    const auto = r.auto ? '<span class="purBadge src">⚙ Auto</span>' : '';
-    const seg = PUR_FLOW.map((st, k) => `<i class="${si >= 0 && k <= si ? 'done' : ''}${k === si ? ' cur' : ''}" title="${esc((PUR_TABS.find(t => t.st === st) || {}).label)}"></i>`).join('');
-    const line = (k, v) => v ? `<div class="purL"><span>${k}</span><b>${v}</b></div>` : '';
-    let det = '';
-    if (r.refInfo) det += line('Ref', esc(r.refInfo));
-    if (stage === 'Planned' || stage === 'Unit 4 Pending') det += line('Required on', esc(fmtDate(r.reqDate || '')));
-    if (stage === 'Unit 4 Pending') det += line('Unit 4 se lana hai', esc(fmtDate(r.u4Date || '')));
-    if (si >= 1 || r.prNo) det += line('PR', esc(r.prNo || '') + (r.prDate ? ' · ' + esc(fmtDate(r.prDate)) : ''));
-    if (si >= 2 || r.po) det += line('PO', esc(r.po || '') + ((r.poDate || r.ordDate) ? ' · ' + esc(fmtDate(r.poDate || r.ordDate)) : ''));
-    if (si >= 2 && r.vendor) det += line('Vendor', esc(r.vendor));
-    if (si >= 3) det += line('Sent', esc(fmtDate(r.sentDate || '')));
-    if (stage === 'Sent to Vendor' && r.expDate) {
-        const late = r.expDate < today;
-        det += line('Expected', esc(fmtDate(r.expDate)) + (late ? ' <span class="purBadge crit">⏰ Late</span>' : ''));
-    }
-    if (stage === 'Received') {
-        det += line('Received', esc(fmtDate(r.recDate || '')) + ' · ' + esc(String(r.recQty || r.qty)) + ' ' + esc(purUom(r)));
-        if (r.challan) det += line('Challan', esc(r.challan));
-        if (num(r.cost) > 0) det += line('Cost', '₹ ' + esc(String(r.cost)));
-        if (r.fromUnit4) det += line('From', 'Unit 4 Store');
-    }
-    if (r.remark) det += `<div class="purRem">${esc(String(r.remark).slice(0, 160))}${String(r.remark).length > 160 ? '…' : ''}</div>`;
-    const nxt = {
-        'Planned': ['purchaseMarkPR', '📄 PR Raised', 'Agla step: PR Number daalo'],
-        'PR Raised': ['purchaseMarkPO', '🧾 PO Created', 'Agla step: Store se PO Number lo'],
-        'PO Created': ['purchaseMarkSent', '🚚 Sent to Vendor', 'Agla step: vendor ko PO bhejo'],
-        'Sent to Vendor': ['purchaseMarkReceived', '✅ Mark Received', 'Maal aane par Received karo'],
-        'Unit 4 Pending': ['purchaseFromUnit4', '✅ Unit 4 se aa gaya', 'Maal le aao to Received karo'],
-        'Cancelled': ['purchaseReplan', '↩ Re-plan', 'Wapas Requirement me lao']
-    }[stage];
-    let btns = nxt ? `<button type="button" class="purNext" style="--c:${def.color}" onclick="${nxt[0]}(${i})">${nxt[1]}</button>` : '';
-    let more = '';
-    if (['Planned', 'PR Raised', 'PO Created'].includes(stage)) more += `<button type="button" class="secondary" title="Part Unit 4 Maintenance Store se lana hai" onclick="purchaseMarkUnit4Pending(${i})">🏭 Unit 4</button>`;
-    if (stage === 'Unit 4 Pending') more += `<button type="button" class="secondary" onclick="purchaseReplan(${i})">↩ Requirement</button>`;
-    more += `<button type="button" class="secondary" onclick="editPurchaseRecord(${i})">✏️ Edit</button><button type="button" class="danger" onclick="deletePurchaseRecord(${i})">🗑</button>`;
-    return `<div class="purCard" style="--c:${def.color}"><div class="purTop"><span class="purSr">#${esc(r.sno ?? '')}</span>${urg}${src}${auto}</div>` +
-        `<div class="purMain"><div class="purTitle"><b>${esc(r.desc)}</b>${r.spec ? `<small>${esc(r.spec)}</small>` : ''}</div><div class="purQty"><b>${esc(String(r.qty))}</b><small>${esc(purUom(r))}</small></div></div>` +
-        (si >= 0 ? `<div class="purSeg">${seg}</div>` : '') + `<div class="purDet">${det}</div>` +
-        `<div class="purFoot">${nxt ? `<div class="purHint">${nxt[2]}</div>` : ''}<div class="purAct">${btns}${more}</div></div></div>`;
-}
-
-
-function renderPurchaseTable() {
-    let body = document.getElementById('purBody'), head = document.getElementById('purHead');
-    if (!body || !head) return;
-    if (!Array.isArray(data.sparePurchase)) data.sparePurchase = [];
-    purMigrateLegacy();
-    try { purReconcileResolved(); } catch (e) { console.warn('pur reconcile', e); }   // stock theek ho chuke parts ki purani entries band
-    if (!PUR_TABS.some(t => t.st === purTab)) purTab = 'Planned';
-    uomFill('pur_uom');
-
-    let all = data.sparePurchase;
-    let counts = {};
-    PUR_TABS.forEach(t => counts[t.st] = 0);
-    all.forEach(r => counts[purStatusOf(r)]++);
-
-    let tabsEl = document.getElementById('purTabs');
-    const tabBtn = (t) => {
-        let on = t.st === purTab;
-        return `<button type="button" onclick="purSetTab('${t.st}')" style="padding:9px 12px;border-radius:10px;font-weight:bold;cursor:pointer;border:2px solid ${t.color};` +
-            `background:${on ? t.color : '#fff'};color:${on ? '#fff' : t.color}">${t.icon} ${t.label} <span style="background:${on ? 'rgba(255,255,255,.25)' : '#eee'};color:${on ? '#fff' : '#333'};border-radius:20px;padding:1px 8px;margin-left:4px">${counts[t.st]}</span></button>`;
-    };
-    if (tabsEl) tabsEl.innerHTML = purPipeHtml(counts);
-    let tabDef = PUR_TABS.find(t => t.st === purTab);
-    setText('purTabHelp', tabDef.help);
-
-    let q = (f('pur_search') || '').toLowerCase();
-    let a = purSort(purTab, all.filter(r => purStatusOf(r) === purTab && (!q || Object.values(r).join(' ').toLowerCase().includes(q))));
-    try { purFormStage(); } catch (e) { }
-    { const cardsEl = document.getElementById('purCards'), tw = document.querySelector('#sparePurchase .tablewrap');
-      const vc = document.getElementById('purVCards'), vt = document.getElementById('purVTable');
-      if (vc) vc.className = purView === 'cards' ? 'on' : ''; if (vt) vt.className = purView === 'table' ? 'on' : '';
-      if (purView === 'cards' && cardsEl) {
-        if (tw) tw.style.display = 'none'; cardsEl.style.display = '';
-        cardsEl.innerHTML = a.map(r => purCardHtml(r, all.indexOf(r))).join('') || `<div class="purEmpty">${q ? 'Is search me koi record nahi mila.' : 'Is list me abhi koi record nahi hai.'}</div>`;
-        setText('purCount', a.length + ' record(s)');
-        return;
-      }
-      if (cardsEl) cardsEl.style.display = 'none'; if (tw) tw.style.display = '';
-    }
-    let cols = PUR_COLS[purTab];
-    head.innerHTML = '<tr><th>Sr.No.</th>' + cols.map(c => `<th>${c[0]}</th>`).join('') + '<th>Action</th></tr>';
-
-    const nextBtn = { 'Planned': ['purchaseMarkPR', '📄 PR Raised'], 'PR Raised': ['purchaseMarkPO', '🧾 PO Created'], 'PO Created': ['purchaseMarkSent', '🚚 Sent to Vendor'], 'Sent to Vendor': ['purchaseMarkReceived', '✅ Mark Received'], 'Unit 4 Pending': ['purchaseFromUnit4', '✅ Unit 4 se aa gaya'], 'Cancelled': ['purchaseReplan', '↩ Re-plan'] }[purTab];
-    body.innerHTML = a.map((r, i) => {
-        let realIdx = all.indexOf(r);
-        let quick = nextBtn ? `<button class="secondary" onclick="${nextBtn[0]}(${realIdx})">${nextBtn[1]}</button>` : '';
-        if (['Planned', 'PR Raised', 'PO Created'].includes(purTab)) quick += `<button class="secondary" title="Part Unit 4 Maintenance Store se lana hai (abhi laye nahi)" onclick="purchaseMarkUnit4Pending(${realIdx})">🏭 Unit 4 se lana hai</button>`;
-        if (purTab === 'Unit 4 Pending') quick += `<button class="secondary" title="Unit 4 me nahi mila - wapas Requirement me" onclick="purchaseReplan(${realIdx})">↩ Requirement me wapas</button>`;
-        return `<tr><td>${i + 1}</td>` + cols.map(c => `<td${c[0] === 'Remark' ? ' style="text-align:left;max-width:180px;white-space:normal"' : ''}>${c[1](r)}</td>`).join('') +
-            `<td class="editbar">${quick}<button class="secondary" onclick="editPurchaseRecord(${realIdx})">Edit</button><button class="danger" onclick="deletePurchaseRecord(${realIdx})">Delete</button></td></tr>`;
-    }).join('') || `<tr><td colspan="${cols.length + 2}">${q ? 'Is search me koi record nahi mila.' : 'Is list me abhi koi record nahi hai.'}</td></tr>`;
-    setText('purCount', a.length + ' record(s)');
-}
-
-function purAskDate(label, def) {
-    let v = prompt(label + ' (YYYY-MM-DD):', def);
-    if (v === null) return null;
-    v = v.trim();
-    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : def;
+function purDays(d) {
+    if (!d) return null;
+    let t = new Date(String(d) + 'T00:00:00').getTime();
+    return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
 function purCanEdit() { return !(typeof mmsGuardEdit === 'function' && !mmsGuardEdit('sparePurchase')); }
 function purFinish(tab) {
     if (typeof persist === 'function') persist('sparePurchase');
     purTab = tab; renderPurchaseTable();
 }
-// ===== v195: har step ka popup - part ki poori detail + us step ke saare fields ek saath =====
+function purFinish(tab) {
+    if (typeof persist === 'function') persist('sparePurchase');
+    purTab = tab; renderPurchaseTable();
+}
 function purInvInfo(r) {
     try {
         const pKey = spareLinkKey(r.desc, r.spec);
@@ -8786,7 +8682,6 @@ function purSummaryHtml(r) {
         row('Vendor', esc(r.vendor || '')) + row('Sent on', esc(fmtDate(r.sentDate || ''))) + row('Expected', esc(fmtDate(r.expDate || ''))) +
         row('Stock (Inventory)', esc(purInvInfo(r))) + row('Remark', esc(r.remark || ''), true) + `</div></div>`;
 }
-// cfg: {title, icon, color, rec, fields:[{id,label,type,value,req,ph,half,hint,list}], ok, onOk(values) -> string(error) | undefined}
 function purStepModal(cfg) {
     const old = document.getElementById('v195Pm'); if (old) old.remove();
     const ov = document.createElement('div'); ov.id = 'v195Pm';
@@ -8825,32 +8720,15 @@ function purStepModal(cfg) {
     setTimeout(() => { const first = ov.querySelector('.pmForm input:not([type=date]),.pmForm textarea') || ov.querySelector('.pmForm input'); if (first) first.focus(); }, 40);
     return { err, close };
 }
-function purToast(m) {
-    let t = document.getElementById('v195Toast');
-    if (!t) { t = document.createElement('div'); t.id = 'v195Toast'; document.body.appendChild(t); }
-    t.textContent = m; t.className = 'on'; clearTimeout(purToast.t); purToast.t = setTimeout(() => { t.className = ''; }, 3200);
+function purToast(msg) {
+    try {
+        let t = document.createElement('div');
+        t.textContent = msg;
+        t.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);max-width:90%;background:#1e293b;color:#fff;padding:10px 16px;border-radius:12px;font:600 13px Arial;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.35);text-align:center';
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 6000);
+    } catch (e) {}
 }
-const purOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
-// 1) Requirement -> PR Raised
-function purchaseMarkPR(i) {
-    if (!purCanEdit()) return;
-    let r = data.sparePurchase[i]; if (!r) return;
-    purStepModal({ title: 'PR Raised', sub: 'Step 1 ➜ 2 · PR banne par details bharo', icon: '📄', color: '#7c3aed', rec: r, ok: '✔ PR Raised karo',
-        fields: [{ id: 'no', label: 'PR Number', req: 1, value: r.prNo || '', ph: 'PR banne par jo number mila', half: 1 }, { id: 'date', label: 'PR Date', type: 'date', req: 1, value: r.prDate || purToday(), half: 1 }],
-        onOk: v => { if (!purOk(v.date)) return 'PR Date sahi bharo.';
-            r.status = 'PR Raised'; r.prNo = v.no; r.prDate = v.date; r.updatedAt = new Date().toISOString(); purFinish('PR Raised'); } });
-}
-// 2) PR Raised -> PO Created (Store ne PO banaya)
-function purchaseMarkPO(i) {
-    if (!purCanEdit()) return;
-    let r = data.sparePurchase[i]; if (!r) return;
-    purStepModal({ title: 'PO Created', sub: 'Step 2 ➜ 3 · Store ne PO banaya', icon: '🧾', color: '#0e7490', rec: r, ok: '✔ PO Created karo',
-        fields: [{ id: 'no', label: 'PO Number', req: 1, value: r.po || '', ph: 'PO-2026-XXXX', half: 1 }, { id: 'date', label: 'PO Date', type: 'date', req: 1, value: r.poDate || r.ordDate || purToday(), half: 1 },
-            { id: 'vendor', label: 'Vendor / Supplier (pata ho to)', value: r.vendor || '', ph: 'Supplier firm name' }],
-        onOk: v => { if (!purOk(v.date)) return 'PO Date sahi bharo.';
-            r.status = 'PO Created'; r.po = v.no; r.poDate = v.date; r.ordDate = v.date; if (v.vendor) r.vendor = v.vendor; r.updatedAt = new Date().toISOString(); purFinish('PO Created'); } });
-}
-// 3) PO Created -> Sent to Vendor
 function purchaseMarkSent(i) {
     if (!purCanEdit()) return;
     let r = data.sparePurchase[i]; if (!r) return;
@@ -8860,7 +8738,6 @@ function purchaseMarkSent(i) {
         onOk: v => { if (!purOk(v.sent)) return 'Sent date sahi bharo.';
             r.status = 'Sent to Vendor'; r.po = v.po; r.vendor = v.vendor; r.sentDate = v.sent; r.expDate = purOk(v.exp) ? v.exp : ''; r.updatedAt = new Date().toISOString(); purFinish('Sent to Vendor'); } });
 }
-// 4) Sent to Vendor -> Received (+ optional stock add in Spare Inventory)
 function purchaseMarkReceived(i) {
     if (!purCanEdit()) return;
     let r = data.sparePurchase[i]; if (!r) return;
@@ -8877,71 +8754,6 @@ function purchaseMarkReceived(i) {
             if (typeof renderSparePartsTable === 'function') renderSparePartsTable();
             purToast(added ? '✅ Received list me gaya · Inventory stock update ho gaya' : '✅ Received list me gaya'); } });
 }
-// Unit 4 Maintenance Store se part lana: PR/PO/Vendor ke bina seedha Received (internal transfer) + stock Inventory me add
-// Part Unit 4 Store se lana hai par abhi laye nahi -> "Unit 4 se Lana Hai" list
-function purchaseMarkUnit4Pending(i) {
-    if (!purCanEdit()) return;
-    let r = data.sparePurchase[i]; if (!r) return;
-    purStepModal({ title: 'Unit 4 se Lana Hai', sub: 'Part Unit 4 Maintenance Store se milega (PR/PO nahi banta)', icon: '🏭', color: '#be185d', rec: r, ok: '✔ Unit 4 list me daalo',
-        fields: [{ id: 'qty', label: 'Kitni Qty Unit 4 se lani hai (' + purUom(r) + ')', type: 'number', req: 1, value: String(r.qty), half: 1 }, { id: 'note', label: 'Note (optional)', ph: 'kis se baat hui / kab tak laoge', half: 1 }],
-        onOk: v => { r.status = 'Unit 4 Pending'; r.qty = num(v.qty); r.u4Date = purToday();
-            if (v.note) r.remark = ((r.remark || '') + ' | Unit 4: ' + v.note).replace(/^ \| /, '');
-            r.updatedAt = new Date().toISOString(); purFinish('Unit 4 Pending'); } });
-}
-function purchaseFromUnit4(i) {
-    if (!purCanEdit()) return;
-    let r = data.sparePurchase[i]; if (!r) return;
-    purStepModal({ title: 'Unit 4 se aa gaya', sub: 'Maal Unit 4 Store se le aaye', icon: '✅', color: '#be185d', rec: r, ok: '✔ Received karo',
-        fields: [{ id: 'qty', label: 'Qty mili (' + purUom(r) + ') · required ' + r.qty, type: 'number', req: 1, value: String(r.qty), half: 1 }, { id: 'date', label: 'Unit 4 se material mila (date)', type: 'date', req: 1, value: purToday(), half: 1 },
-            { id: 'slip', label: 'Transfer Slip / Gate Pass / Issue Slip No.', value: r.challan || '', ph: 'optional', half: 1 }, { id: 'by', label: 'Kisne issue kiya / laya', ph: 'optional', half: 1 },
-            { id: 'stock', type: 'check', label: 'Ye qty Spare Inventory me stock me add karo', value: true }],
-        onOk: v => { if (!purOk(v.date)) return 'Date sahi bharo.';
-            r.status = 'Received'; r.fromUnit4 = true; r.source = r.source || 'Unit 4 Store';
-            r.vendor = 'Unit 4 Maintenance Store'; r.recDate = v.date; r.recQty = num(v.qty); r.challan = v.slip; r.cost = 0;
-            r.remark = ((r.remark || '') + ' | Unit 4 Store se transfer' + (v.by ? ' (' + v.by + ')' : '')).replace(/^ \| /, '');
-            r.updatedAt = new Date().toISOString();
-            let added = purchaseAddToInventory(r, !!v.stock);
-            purFinish('Received');
-            if (typeof renderSparePartsTable === 'function') renderSparePartsTable();
-            purToast(added ? '✅ Unit 4 se Received · Inventory stock update ho gaya' : '✅ Unit 4 se Received'); } });
-}
-// Direct entry: part Unit 4 Store se le aaye (koi Requirement / PR / PO nahi) -> seedha Received + stock Inventory me add
-function purchaseUnit4Direct() {
-    if (!purCanEdit()) return;
-    if (!Array.isArray(data.sparePurchase)) data.sparePurchase = [];
-    const lab = s => s.desc + (s.spec ? ' - ' + s.spec : '') + (s.make ? ' (' + s.make + ')' : '');
-    const list = (data.spares || []).map(lab);
-    const m = purStepModal({ title: 'Unit 4 se aaya (direct entry)', sub: 'Koi Requirement / PR / PO nahi - seedha Received', icon: '🏭', color: '#be185d', ok: '✔ Received me save karo',
-        note: 'Part ka naam likho ya list me se chuno. List me nahi hai to naya part ban jayega (Inventory me bhi add hoga).',
-        fields: [{ id: 'name', label: 'Part ka naam', req: 1, ph: 'Type karke dhoondho...', list: list },
-            { id: 'qty', label: 'Qty (Inventory wali unit me)', type: 'number', req: 1, value: '1', half: 1 }, { id: 'date', label: 'Kab layi gayi', type: 'date', req: 1, value: purToday(), half: 1 },
-            { id: 'slip', label: 'Transfer Slip / Gate Pass No.', ph: 'optional', half: 1 }, { id: 'by', label: 'Kisne issue kiya / laya', ph: 'optional', half: 1 },
-            { id: 'ref', label: 'Kis machine / kaam ke liye', ph: 'optional' },
-            { id: 'stock', type: 'check', label: 'Ye qty Spare Inventory me stock me add karo', value: true }],
-        onOk: v => {
-            if (!purOk(v.date)) return 'Date sahi bharo.';
-            const name = v.name;
-            let hit = (data.spares || []).filter(s => lab(s) === name);
-            if (!hit.length) { const toks = normalizePartText(name).split(' ').filter(Boolean);
-                hit = (data.spares || []).filter(s => { const t = normalizePartText((s.desc || '') + ' ' + (s.spec || '') + ' ' + (s.make || '')); return toks.every(k => t.includes(k)); }); }
-            let desc = name, spec = '';
-            if (hit.length === 1) { desc = hit[0].desc; spec = hit[0].spec || ''; }
-            else if (hit.length > 1) return hit.length + ' parts match hue - list me se poora part chuno (ya naam aur specific likho).';
-            else if (!window.__pur4New || window.__pur4New !== name) { window.__pur4New = name; return '"' + name + '" Inventory me nahi mila. Naya part banana hai to "Save" dobara dabao.'; }
-            const now = new Date().toISOString(), rq = num(v.qty);
-            let r = { id: 'pur-u4-' + Date.now(), sno: nextPurchaseSno(), desc, spec, qty: rq, urgency: 'Normal', source: 'Unit 4 Store', refInfo: v.ref,
-                reqDate: v.date, status: 'Received', prNo: '', prDate: '', po: '', poDate: '', ordDate: '', sentDate: '', expDate: '',
-                vendor: 'Unit 4 Maintenance Store', fromUnit4: true, recDate: v.date, recQty: rq, cost: 0, challan: v.slip,
-                remark: 'Unit 4 Store se transfer' + (v.by ? ' (' + v.by + ')' : ''), updatedAt: now };
-            r.uom = purUom(r);
-            window.__pur4New = null;
-            data.sparePurchase.push(r);
-            let added = purchaseAddToInventory(r, !!v.stock);
-            purFinish('Received');
-            if (typeof renderSparePartsTable === 'function') renderSparePartsTable();
-            purToast(added ? '✅ Unit 4 entry Received list me · Inventory stock update ho gaya' : '✅ Unit 4 entry Received list me save ho gayi');
-        } });
-}
 function purchaseReplan(i) {
     if (!purCanEdit()) return;
     let r = data.sparePurchase[i]; if (!r) return;
@@ -8950,94 +8762,17 @@ function purchaseReplan(i) {
     purFinish('Planned');
 }
 
-function editPurchaseRecord(i) {
-    if (typeof mmsGuardEdit === 'function' && !mmsGuardEdit('sparePurchase')) return;
-    let r = data.sparePurchase[i];
-    if (!r) return;
-    editPurchaseIndex = i;
-    setv('pur_id', r.id);
-    setv('pur_sno', r.sno);
-    setv('pur_desc', r.desc);
-    setv('pur_spec', r.spec);
-    setv('pur_qty', r.qty);
-    uomFill('pur_uom', purUom(r));
-    setv('pur_urgency', r.urgency);
-    setv('pur_req_date', r.reqDate);
-    setv('pur_status', purStatusOf(r));
-    setv('pur_source', r.source || 'Manual');
-    setv('pur_ref', r.refInfo || '');
-    setv('pur_pr_no', r.prNo || '');
-    setv('pur_pr_date', r.prDate || '');
-    setv('pur_po', r.po);
-    setv('pur_po_date', r.poDate || r.ordDate || '');
-    setv('pur_vendor', r.vendor);
-    setv('pur_sent_date', r.sentDate || '');
-    setv('pur_exp_date', r.expDate || '');
-    setv('pur_challan', r.challan || '');
-    setv('pur_rec_date', r.recDate);
-    setv('pur_rec_qty', r.recQty);
-    setv('pur_cost', r.cost);
-    setv('pur_remark', r.remark);
-    let btn = document.querySelector('#purFormWrap .primary');
-    if (btn) btn.textContent = 'Update Purchase Record';
-    purOpenForm();
-}
-
-function deletePurchaseRecord(i) {
-    if (typeof mmsGuardDelete === 'function' && !mmsGuardDelete('sparePurchase')) return;
-    if (!confirm('Delete this purchase record?')) return;
-    data.sparePurchase.splice(i, 1);
-    if (typeof persist === 'function') persist('sparePurchase');
-    renderPurchaseTable();
-}
-
-function printPurchaseRegister(mode) {
-    let all = data.sparePurchase || [];
-    let sections = (mode === 'ALL' ? PUR_TABS.map(t => t.st) : [purTab]).map(st => {
-        let rows = purSort(st, all.filter(r => purStatusOf(r) === st));
-        let cols = PUR_COLS[st];
-        let body = rows.map((r, i) => `<tr><td>${i + 1}</td>` + cols.map(c => `<td${c[0] === 'Remark' ? ' style="text-align:left"' : ''}>${c[1](r, true)}</td>`).join('') + '</tr>').join('');
-        return `<div class="sub2">${PUR_TABS.find(t => t.st === st).label.toUpperCase()} LIST (${rows.length})</div><table><thead><tr><th>Sr.No.</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${cols.length + 1}">No records</td></tr>`}</tbody></table>`;
-    }).join('<br>');
-
-    let w = window.open('', '_blank', 'width=1200,height=800');
-    if (!w) return alert('Please allow pop-ups to print.');
-    w.document.write(`<!doctype html><html><head><title>Spare Part Purchase Register</title><style>
-        @page{size:A4 landscape;margin:8mm}
-        body{font-family:Arial;font-size:10px}
-        .title{text-align:center;font-size:16px;font-weight:bold}
-        .title img{width:16mm;height:12mm;object-fit:contain;vertical-align:middle;margin-right:5mm}
-        .sub{text-align:center;font-size:13px;font-weight:bold;margin:4px 0 10px}
-        .sub2{font-size:12px;font-weight:bold;margin:8px 0 4px}
-        table{width:100%;border-collapse:collapse}
-        th,td{border:1px solid #000;padding:5px;text-align:center}
-        th{background:#eee}
-    </style></head><body>
-    <div class="title"><img src="${typeof APP_LOGO !== 'undefined' ? APP_LOGO : ''}">Milestone Gears Ltd. UNIT-7</div>
-    <div class="sub">SPARE PART PURCHASE REGISTER &nbsp;(REQUIREMENT ➜ PR ➜ PO ➜ VENDOR ➜ RECEIVED)</div>
-    ${sections}
-    <script>window.onload=()=>window.print()<\/script>
-    </body></html>`);
-    w.document.close();
-}
-
 // =================================================================
-// AUTO PLAN: Spare Inventory / Critical Spare me low stock hote hi Purchase > Planned list me add
-// Low stock = Available < Minimum (jaisa Inventory/Critical table me "LOW" dikhta hai).
-// Har record par lowPlanned flag rehta hai: ek low-stock cycle ke liye ek hi baar plan banta hai; stock theek hone par flag hat jata hai.
+// AUTO PLAN: Spare Inventory / Critical Spare me low stock hote hi Purchase > Requirement list me add
 // =================================================================
 function purHash(z) { let x = 5381; for (let i = 0; i < z.length; i++) x = ((x << 5) + x + z.charCodeAt(i)) | 0; return (x >>> 0).toString(36); }
 function purMatches(p, desc, spec) {
+    if (p.invKey && p.invKey === spareLinkKey(desc, spec)) return true;   // PO entry kisi aur naam se, par is part se linked
     return normalizeSpareName(p.desc) === normalizeSpareName(desc) && (!p.spec || normalizeSpareName(p.spec) === normalizeSpareName(spec));
 }
-function purToast(msg) {
-    try {
-        let t = document.createElement('div');
-        t.textContent = msg;
-        t.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);max-width:90%;background:#1e293b;color:#fff;padding:10px 16px;border-radius:12px;font:600 13px Arial;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.35);text-align:center';
-        document.body.appendChild(t);
-        setTimeout(() => t.remove(), 6000);
-    } catch (e) {}
+function purMatches(p, desc, spec) {
+    if (p.invKey && p.invKey === spareLinkKey(desc, spec)) return true;   // PO entry kisi aur naam se, par is part se linked
+    return normalizeSpareName(p.desc) === normalizeSpareName(desc) && (!p.spec || normalizeSpareName(p.spec) === normalizeSpareName(spec));
 }
 function purLowEntries() {
     const map = {};
@@ -9060,13 +8795,6 @@ function purLowEntries() {
     });
     return Object.values(map);
 }
-// ---- Stock theek ho gaya to purani Purchase entry ko apne aap band karna ----
-// Pehle: ek baar Planned list me aaya part tab bhi dikhta rehta tha jab aap Spare Inventory / Critical Register me stock khud bhar dete the
-// (ya maal aane ke baad stock add ho jata tha) - kyunki koi bhi code us entry ko band nahi karta tha.
-// Ab:
-//  - "Requirement" stage ki Low-Stock entry (auto ya Source = Low Stock) -> stock Min se upar aate hi "Cancelled" me chali jati hai (record delete nahi hota, "Re-plan" se wapas aa sakta hai).
-//  - PR / PO / Sent-to-Vendor stage ki auto entry -> band nahi hoti (kyunki order chal raha ho sakta hai), par "Stock ab OK hai" ka warning dikhta hai.
-const PUR_STOCK_OK = {};   // purchase record id -> {avail, min}  (sirf dikhane ke liye, save nahi hota)
 function purReconcileResolved() {
     if (!Array.isArray(data.spares) || !Array.isArray(data.sparePurchase)) return 0;
     if (!data.spares.length && !(data.critical || []).length) return 0;     // data abhi load nahi hua - kuch band mat karo
@@ -9078,7 +8806,7 @@ function purReconcileResolved() {
     let closed = [], today = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
     data.sparePurchase.forEach(p => {
         if (!p || !PUR_OPEN.includes(p.status)) return;
-        const e = byKey[spareLinkKey(p.desc, p.spec)];
+        const e = byKey[p.invKey || spareLinkKey(p.desc, p.spec)];
         if (!e || e.low) return;                                            // part inventory me nahi hai ya abhi bhi low hai -> jaisa hai waisa
         const st = purStatusOf(p);
         if (st === 'Planned' && (p.auto || p.source === 'Low Stock')) {
@@ -21618,54 +21346,63 @@ html body main.wrap section.panel .v154tool.v154tool button:active,html body mai
  };
 })();
 </script>
-<style id="v189PurCss">
+<style id="v247PurCss">
 #sparePurchase .purFlow{display:flex!important;align-items:stretch;gap:6px;flex-wrap:wrap!important;margin:6px 0 8px}
 #sparePurchase .purArr{align-self:center;color:#7f9bb8;font-weight:800}
-#sparePurchase .purStep{flex:1 1 130px;min-width:118px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"n lb ct" "ic ic ic";align-items:center;gap:2px 8px;padding:10px 12px;border-radius:14px;border:2px solid var(--c);background:#fff;color:var(--c);font:700 13px Inter,system-ui,sans-serif;cursor:pointer;text-align:left;transition:.15s}
+#sparePurchase .purStep{flex:1 1 150px;min-width:130px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"n lb ct" "ic ic ic";align-items:center;gap:2px 8px;padding:10px 12px;border-radius:14px;border:2px solid var(--c);background:#fff;color:var(--c);font:700 13px Inter,system-ui,sans-serif;cursor:pointer;text-align:left;transition:.15s}
 #sparePurchase .purStep .n{grid-area:n;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:12px}
 #sparePurchase .purStep .ic{grid-area:ic;font-size:20px;line-height:1}
 #sparePurchase .purStep .lb{grid-area:lb}
 #sparePurchase .purStep .ct{grid-area:ct;font-size:20px;font-weight:800}
+#sparePurchase .purStep .am{grid-column:1/-1;font-size:12px;font-weight:700;opacity:.85}
 #sparePurchase .purStep.on{background:var(--c);color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.22);transform:translateY(-2px)}
 #sparePurchase .purStep.on .n{background:#fff;color:var(--c)}
 #sparePurchase .purSides{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 #sparePurchase .purSide{padding:6px 12px;border-radius:999px;border:1.5px solid var(--c);background:#fff;color:var(--c);font:700 12.5px Inter,system-ui,sans-serif;cursor:pointer}
 #sparePurchase .purSide.on{background:var(--c);color:#fff}
-#sparePurchase .purBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}
-#sparePurchase .purView{margin-left:auto;display:inline-flex;border:1.5px solid #2a4a6b;border-radius:10px;overflow:hidden}
-#sparePurchase .purView{flex-direction:row!important;flex-wrap:nowrap!important;width:auto!important}#sparePurchase .purView button{border:0;border-radius:0;margin:0;width:auto!important;min-width:0!important;max-width:none!important;min-height:0!important;flex:none!important;padding:8px 12px;background:#fff;color:#143252;font-weight:700;cursor:pointer}
-#sparePurchase .purView button.on{background:#143252;color:#fff}
-#sparePurchase .purSecH{font-weight:800;color:#143252;border-bottom:2px solid #dbe4ea;padding:6px 0 2px;margin-top:4px}
-#sparePurchase #purFormWrap{border:2px solid #2a4a6b;border-radius:16px;padding:10px 12px;margin:6px 0 12px;background:rgba(20,50,82,.04)}
-#sparePurchase .purCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin-top:8px}
-#sparePurchase .purEmpty{grid-column:1/-1;padding:26px;text-align:center;color:#6b7c8d;border:2px dashed #c3d0dc;border-radius:14px}
-#sparePurchase .purCard{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;background:linear-gradient(160deg,#143252,#0e2238);border:1px solid #2a4a6b;border-top:4px solid var(--c);color:#e6f0fa;box-shadow:0 6px 16px rgba(5,15,30,.25)}
-#sparePurchase .purTop{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-#sparePurchase .purSr{font-weight:800;color:#9cc2e6;font-size:12px}
-#sparePurchase .purBadge{padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,.12);color:#cfe3f6}
-#sparePurchase .purBadge.crit{background:rgba(248,113,113,.2);color:#fecaca}
-#sparePurchase .purBadge.urg{background:rgba(251,146,60,.2);color:#fed7aa}
-#sparePurchase .purMain{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
-#sparePurchase .purTitle b{display:block;font-size:15px;color:#fff;word-break:break-word}
-#sparePurchase .purTitle small{display:block;color:#9cc2e6;margin-top:2px}
-#sparePurchase .purQty{text-align:right;flex:none}
-#sparePurchase .purQty b{display:block;font-size:24px;line-height:1;color:#fff}
-#sparePurchase .purQty small{color:#9cc2e6}
-#sparePurchase .purSeg{display:flex;gap:4px}
-#sparePurchase .purSeg i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.15)}
-#sparePurchase .purSeg i.done{background:var(--c)}
-#sparePurchase .purSeg i.cur{box-shadow:0 0 0 2px rgba(255,255,255,.55)}
-#sparePurchase .purDet{display:grid;gap:3px;font-size:12.5px}
-#sparePurchase .purL{display:flex;justify-content:space-between;gap:10px}
-#sparePurchase .purL span{color:#9cc2e6}
-#sparePurchase .purL b{font-weight:600;text-align:right;word-break:break-word}
-#sparePurchase .purRem{margin-top:3px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.07);font-size:12px;color:#cfe3f6}
-#sparePurchase .purFoot{margin-top:auto;display:grid;gap:6px;border-top:1px solid rgba(255,255,255,.12);padding-top:8px}
-#sparePurchase .purHint{font-size:11.5px;color:#9cc2e6}
-#sparePurchase .purAct{display:flex;gap:6px;flex-wrap:wrap}
-#sparePurchase .purNext{flex:1 1 100%;padding:10px 12px;border-radius:12px;border:0;background:var(--c);color:#fff;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;filter:brightness(1.15)}
-#sparePurchase .purAct .secondary,#sparePurchase .purAct .danger{padding:7px 10px;font-size:12.5px}
-@media(max-width:560px){#sparePurchase .purStep{flex:1 1 44%}#sparePurchase .purArr{display:none}#sparePurchase .purCards{grid-template-columns:1fr}}
+#sparePurchase .purBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 4px}
+#sparePurchase .purSpacer{flex:1}
+#sparePurchase .purBan{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 8px;padding:9px 12px;border-radius:12px;background:rgba(251,146,60,.16);border:1px solid rgba(251,146,60,.5);color:#7c2d12}
+#sparePurchase .purBan span{flex:1 1 240px}
+#sparePurchase .purMain{display:block;margin-top:8px}
+#sparePurchase .purEmpty{padding:26px;text-align:center;color:#6b7c8d;border:2px dashed #c3d0dc;border-radius:14px}
+@media(max-width:560px){
+#sparePurchase table.poT.stack{min-width:0!important}
+#sparePurchase table.poT.stack thead{display:none}
+#sparePurchase table.poT.stack tr{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.14)}
+#sparePurchase table.poT.stack td{border:0!important;padding:2px 4px!important;text-align:left!important}
+#sparePurchase table.poT.stack td:first-child{display:none}
+#sparePurchase table.poT.stack td:nth-child(2){grid-column:1/-1}
+#sparePurchase table.poT.stack td:nth-child(4)::before{content:'Rate '}
+#sparePurchase table.poT.stack td:nth-child(5)::before{content:'₹ '}
+#sparePurchase table.poT.stack td:last-child{grid-column:1/-1}
+#sparePurchase table.poT.stack .poAct{justify-content:flex-start}
+#sparePurchase table.poT.stack.req tr{grid-template-columns:1fr}
+#sparePurchase table.poT.stack.req td:nth-child(4)::before,#sparePurchase table.poT.stack.req td:nth-child(5)::before{content:''}
+}
+</style>
+<style id="v251PurFlow">
+/* v251: Purchase pipeline - app ki dark navy UI jaisa rang + tap par size / jhatka band */
+#sparePurchase .purFlow{gap:8px}
+#sparePurchase .purArr{color:#6f93b8}
+#sparePurchase .purStep{background:linear-gradient(160deg,#143252,#0e2238);color:#e6f0fa;border:1px solid #2a4a6b;border-top:4px solid var(--c);border-radius:14px;box-shadow:0 4px 12px rgba(5,15,30,.25);transition:background-color .15s,border-color .15s,box-shadow .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+#sparePurchase .purStep .n{background:var(--c);color:#fff}
+#sparePurchase .purStep .lb{color:#cfe3f6}
+#sparePurchase .purStep .ct{color:#fff}
+#sparePurchase .purStep .am{color:#9cc2e6}
+#sparePurchase .purStep:hover{border-color:var(--c)}
+#sparePurchase .purStep.on{background:var(--c);border-color:var(--c);border-top-color:#fff;color:#fff;transform:none!important;box-shadow:0 0 0 2px rgba(255,255,255,.28),0 6px 16px rgba(0,0,0,.3)}
+#sparePurchase .purStep.on .lb,#sparePurchase .purStep.on .ct,#sparePurchase .purStep.on .am{color:#fff}
+#sparePurchase .purStep.on .n{background:#fff;color:var(--c)}
+#sparePurchase .purSide{background:linear-gradient(160deg,#143252,#0e2238);border:1.5px solid var(--c);color:#cfe3f6;transition:background-color .15s,color .15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#sparePurchase .purSide b{color:#fff}
+#sparePurchase .purSide.on{background:var(--c);color:#fff}
+#sparePurchase .purBan{color:#fed7aa}
+#sparePurchase .purEmpty{color:#9cc2e6;border-color:#2a4a6b;background:rgba(255,255,255,.03)}
+/* is module ke kisi bhi button par tap karne se button chhota / bada na ho (sirf halka dim) */
+#sparePurchase button,#sparePurchase button:hover,#sparePurchase button:active,#sparePurchase button:focus{transform:none!important;-webkit-tap-highlight-color:transparent}
+#sparePurchase button:active{filter:brightness(.88)}
+#sparePurchase .purStep:active,#sparePurchase .purStep.on:active{filter:brightness(.92)}
 </style>
 <style id="v195PmCss">
 #v195Pm{position:fixed;inset:0;z-index:100003;background:rgba(4,12,24,.78);display:flex;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(3px)}
@@ -22648,7 +22385,7 @@ window.openEmpLoginList=function(){
 
  /* =============== 1) AUTO REORDER =============== */
  function lowList(){return arr(data.spares).filter(function(r){try{return r&&r.desc&&spareStatus(r)==='LOW'}catch(e){return false}})}
- function pendingPur(r){return arr(data.sparePurchase).some(function(p){return p&&String(p.desc||'').trim().toLowerCase()===String(r.desc||'').trim().toLowerCase()&&String(p.spec||'')===String(r.spec||'')&&p.status&&p.status!=='Received'&&p.status!=='Cancelled'})}
+ function pendingPur(r){return arr(data.sparePurchase).some(function(p){return p&&p.invKey&&p.invKey===spareLinkKey(r.desc,r.spec)&&p.status&&p.status!=='Received'&&p.status!=='Cancelled'})||arr(data.sparePurchase).some(function(p){return p&&String(p.desc||'').trim().toLowerCase()===String(r.desc||'').trim().toLowerCase()&&String(p.spec||'')===String(r.spec||'')&&p.status&&p.status!=='Received'&&p.status!=='Cancelled'})}
  function avail(r){try{return num(inventoryAvailableQty(r))}catch(e){return num(r.qty)}}
  function sugQty(r){var a=avail(r),mn=num(r.min),mx=num(r.max);return Math.max(1,mx>0?mx-a:Math.max(mn*2-a,mn-a+1))}
  function waCard(title,text){var old=document.getElementById('v236Wa');if(old)old.remove();var c=document.createElement('div');c.id='v236Wa';c.innerHTML='<b>'+E(title)+'</b><div style="margin:6px 0;max-height:120px;overflow:auto;white-space:pre-line;opacity:.9">'+E(text)+'</div><div style="display:flex;gap:8px"><button type="button" id="v236WaGo">📲 WhatsApp</button><button type="button" class="secondary" id="v236WaX">Theek hai</button></div>';document.body.appendChild(c);c.querySelector('#v236WaGo').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(title+'\n'+text),'_blank');c.remove()};c.querySelector('#v236WaX').onclick=function(){c.remove()};setTimeout(function(){if(c.parentNode)c.remove()},45000)}
@@ -23029,5 +22766,705 @@ window.openEmpLoginList=function(){
  #costDash .cdc,#v236Box .cdc{border:1px solid #666!important}
 }
 </style>
+<script>
+/* ===== v245-sapsync: Spare Part Purchase - Excel (SAP "Pending Material & Payment PO") import =====
+   Excel se PO lines padh kar Purchase records banata hai. Pehle preview dikhata hai, duplicate (same PO + item) skip karta hai,
+   aur pichla import wapas (undo) bhi ho sakta hai. Koi bahari library nahi - offline chalta hai. */
+(function () {
+  'use strict';
+  var TXT = new TextDecoder('utf-8');
+  function u16(d, o) { return d[o] | (d[o + 1] << 8); }
+  function u32(d, o) { return (d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | (d[o + 3] << 24)) >>> 0; }
+
+  /* ---------- 1) XLSX reader (zip + xml) ---------- */
+  async function inflate(u8) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('NOINFLATE');
+    var s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  function zipIndex(d) {
+    var e = -1;
+    for (var i = d.length - 22; i >= Math.max(0, d.length - 65600); i--) { if (u32(d, i) === 0x06054b50) { e = i; break; } }
+    if (e < 0) throw new Error('NOTZIP');
+    var n = u16(d, e + 10), off = u32(d, e + 16), map = {};
+    for (var k = 0; k < n; k++) {
+      if (u32(d, off) !== 0x02014b50) break;
+      var meth = u16(d, off + 10), cs = u32(d, off + 20), nl = u16(d, off + 28), xl = u16(d, off + 30), cl = u16(d, off + 32), lo = u32(d, off + 42);
+      map[TXT.decode(d.subarray(off + 46, off + 46 + nl))] = { meth: meth, cs: cs, lo: lo };
+      off += 46 + nl + xl + cl;
+    }
+    return map;
+  }
+  async function zipRead(d, map, name) {
+    var m = map[name]; if (!m) return null;
+    var st = m.lo + 30 + u16(d, m.lo + 26) + u16(d, m.lo + 28), raw = d.subarray(st, st + m.cs);
+    if (m.meth === 0) return raw;
+    if (m.meth === 8) return inflate(raw);
+    throw new Error('ZIPMETHOD');
+  }
+  function xml(u8) { return new DOMParser().parseFromString(TXT.decode(u8), 'application/xml'); }
+  function els(n, name) { return Array.prototype.slice.call(n.getElementsByTagNameNS('*', name)); }
+  function colNum(s) { var n = 0; for (var i = 0; i < s.length; i++) n = n * 26 + s.charCodeAt(i) - 64; return n; }
+  function serialToYmd(v) { return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5).toISOString().slice(0, 10); }
+
+  function sstList(doc) {
+    return els(doc, 'si').map(function (si) {
+      var t = '';
+      for (var c = si.firstElementChild; c; c = c.nextElementSibling) {
+        if (c.localName === 't') t += c.textContent;
+        else if (c.localName === 'r') els(c, 't').forEach(function (x) { t += x.textContent; });
+      }
+      return t;
+    });
+  }
+  function dateXfs(doc) {
+    var custom = {}, res = [];
+    els(doc, 'numFmt').forEach(function (n) { custom[n.getAttribute('numFmtId')] = n.getAttribute('formatCode') || ''; });
+    var cx = els(doc, 'cellXfs')[0];
+    if (cx) for (var c = cx.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.localName !== 'xf') continue;
+      var id = Number(c.getAttribute('numFmtId') || 0), isD = (id >= 14 && id <= 22) || (id >= 45 && id <= 47);
+      if (!isD && custom[id] !== undefined) isD = /[dmyhs]/i.test(custom[id].replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, ''));
+      res.push(isD);
+    }
+    return res;
+  }
+  // sheet xml -> grid (array of rows, each row array of values), merged cells fill ho jate hain
+  function sheetGrid(doc, sst, dx) {
+    var cells = {}, maxR = 0, maxC = 0;
+    function put(r, c, v) { cells[r + ',' + c] = v; if (r > maxR) maxR = r; if (c > maxC) maxC = c; }
+    els(doc, 'c').forEach(function (c) {
+      var m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute('r') || ''); if (!m) return;
+      var t = c.getAttribute('t'), s = Number(c.getAttribute('s') || 0), vE = els(c, 'v')[0], v = vE ? vE.textContent : null, val = null;
+      if (t === 's') val = sst[Number(v)];
+      else if (t === 'inlineStr') val = els(c, 't').map(function (x) { return x.textContent; }).join('');
+      else if (t === 'str' || t === 'e') val = v;
+      else if (t === 'b') val = v === '1' ? 'TRUE' : 'FALSE';
+      else if (v !== null && v !== '') { var n = Number(v); val = isFinite(n) ? (dx[s] ? serialToYmd(n) : n) : v; }
+      if (val !== null && val !== undefined) put(Number(m[2]), colNum(m[1]), val);
+    });
+    els(doc, 'mergeCell').forEach(function (mc) {
+      var m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(mc.getAttribute('ref') || ''); if (!m) return;
+      var c1 = colNum(m[1]), r1 = Number(m[2]), c2 = colNum(m[3]), r2 = Number(m[4]), v = cells[r1 + ',' + c1];
+      if (v === undefined) return;
+      for (var r = r1; r <= r2; r++) for (var c = c1; c <= c2; c++) if (cells[r + ',' + c] === undefined) put(r, c, v);
+    });
+    var grid = [];
+    for (var r = 1; r <= maxR; r++) { var row = []; for (var c = 1; c <= maxC; c++) { var v = cells[r + ',' + c]; row.push(v === undefined ? '' : v); } grid.push(row); }
+    return grid;
+  }
+  async function readXlsx(buf) {
+    var d = new Uint8Array(buf), map = zipIndex(d);
+    var wb = await zipRead(d, map, 'xl/workbook.xml'); if (!wb) throw new Error('NOTXLSX');
+    var shared = await zipRead(d, map, 'xl/sharedStrings.xml'), styles = await zipRead(d, map, 'xl/styles.xml');
+    var sst = shared ? sstList(xml(shared)) : [], dx = styles ? dateXfs(xml(styles)) : [];
+    // pehli sheet ki file dhundho
+    var path = null, sh = els(xml(wb), 'sheet')[0];
+    if (sh) {
+      var rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id');
+      var rels = await zipRead(d, map, 'xl/_rels/workbook.xml.rels');
+      if (rels && rid) els(xml(rels), 'Relationship').forEach(function (r) { if (r.getAttribute('Id') === rid) { var t = r.getAttribute('Target') || ''; path = t.charAt(0) === '/' ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); } });
+    }
+    if (!path || !map[path]) path = Object.keys(map).filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); }).sort()[0];
+    var sx = path && await zipRead(d, map, path); if (!sx) throw new Error('NOSHEET');
+    return { sheet: sh ? sh.getAttribute('name') : '', grid: sheetGrid(xml(sx), sst, dx) };
+  }
+
+  /* ---------- 2) SAP report -> purchase lines (2 format: "Pending PO" report aur poora SAP export) ---------- */
+  function normH(h) { return String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  var ALIAS = {
+    rel: ['releasestate', 'release', 'releaseindicator'],
+    supplier: ['suppliersupplyingplant', 'supplier', 'vendor', 'vendorname', 'suppliername'],
+    po: ['purchasingdocument', 'purchasedocument', 'pono', 'ponumber', 'po'],
+    date: ['documentdate', 'podate', 'orderdate', 'date'],
+    desc: ['shorttext', 'description', 'itemdescription', 'materialdescription', 'partdescription'],
+    qty: ['orderquantity', 'quantity', 'qty', 'orderqty'],
+    unit: ['orderunit', 'unit', 'uom'],
+    price: ['netprice', 'rate', 'price', 'unitprice'],
+    value: ['netordervalue', 'value', 'amount', 'netvalue', 'totalvalue'],
+    remark: ['remark', 'remarks', 'note'],
+    pend: ['stilltobedeliveredqty', 'stilltobedelivered', 'openqty', 'pendingqty'],   // SAP export: abhi tak kitna maal aana baaki
+    grp: ['purchasinggroup'],
+    grpd: ['purchasegroupdescription', 'purchasinggroupdescription', 'purchasegroupdescrip'],
+    del: ['deletionindicator'],
+    item: ['item', 'poitem', 'itemno']
+  };
+  var UOM_MAP = { NOS: 'Nos', NO: 'Nos', EA: 'Nos', PC: 'Pcs', PCS: 'Pcs', ST: 'Set', SET: 'Set', ROL: 'Roll', ROLL: 'Roll', L: 'Ltr', LTR: 'Ltr', LT: 'Ltr', KG: 'Kg', G: 'Gm', GM: 'Gm', M: 'Mtr', MTR: 'Mtr', MM: 'mm', CAN: 'Can', BOX: 'Box', PAC: 'Pkt', PKT: 'Pkt', PR: 'Pair', PAIR: 'Pair', TO: 'Ton', TON: 'Ton', DRM: 'Drum', DRUM: 'Drum', BAG: 'Bag', LOT: 'Lot', AU: 'AU' };
+  function uomOf(u) { u = String(u || '').trim(); if (!u) return 'Nos'; var k = u.toUpperCase().replace(/\./g, ''); return UOM_MAP[k] || (u.length <= 12 ? u : 'Nos'); }
+  function nrm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function toNum(v) { if (typeof v === 'number') return v; var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
+  function toYmd(v) {
+    if (v === '' || v == null) return '';
+    if (typeof v === 'number') return v > 20000 && v < 80000 ? serialToYmd(v) : '';
+    var s = String(v).trim(), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    m = /^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/.exec(s);
+    if (m) { var y = Number(m[3]); if (y < 100) y += 2000; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+    return '';
+  }
+  function parseGrid(grid) {
+    var hi = -1, idx = {};
+    for (var r = 0; r < Math.min(grid.length, 40) && hi < 0; r++) {
+      var H = grid[r].map(normH);
+      if (H.indexOf('shorttext') >= 0 || (H.some(function (h) { return ALIAS.desc.indexOf(h) >= 0; }) && H.some(function (h) { return ALIAS.qty.indexOf(h) >= 0; }))) {
+        hi = r;
+        Object.keys(ALIAS).forEach(function (k) { for (var i = 0; i < H.length; i++) { if (ALIAS[k].indexOf(H[i]) >= 0) { idx[k] = i; break; } } });
+      }
+    }
+    if (hi < 0 || idx.desc === undefined || idx.qty === undefined) return null;
+    var g = function (row, k) { return idx[k] === undefined ? '' : row[idx[k]]; };
+    var out = [], cat = '', last = null, sections = {};
+    for (var i = hi + 1; i < grid.length; i++) {
+      var row = grid[i], filled = row.filter(function (x) { return String(x).trim() !== ''; });
+      if (!filled.length) continue;
+      var desc = String(g(row, 'desc')).trim(), qty = toNum(g(row, 'qty'));
+      if (!desc || qty <= 0) {
+        var f0 = String(filled[0]).trim();
+        // section heading (jaise "SQF Spare"): pehle column me text, baaki (merge se) wahi text ya khali. Akeli stray number wali row heading nahi.
+        if (String(row[0]).trim() === f0 && isNaN(Number(f0)) && filled.every(function (x) { return String(x).trim() === f0; })) { cat = f0; last = null; sections[cat] = 1; }
+        continue;
+      }
+      if (filled.length > 1 && String(row[0]).trim() !== '' && filled.every(function (x) { return String(x).trim() === String(filled[0]).trim(); })) { cat = String(filled[0]).trim(); last = null; sections[cat] = 1; continue; }   // merged heading jisme desc bhi bhar gaya
+      var po = String(g(row, 'po')).trim(), sup = String(g(row, 'supplier')).trim(), dt = toYmd(g(row, 'date')), rem = String(g(row, 'remark')).trim(), rel = String(g(row, 'rel')).trim();
+      if (!po && !sup && !dt && last && last.cat === cat) { po = last.po; sup = last.supRaw; dt = last.poDate; if (!rem) rem = last.remark; }   // khali = upar wala same (agar file me merge nahi hai)
+      var vm = /^\s*(\d{4,})\s+(.+)$/.exec(sup), unit = String(g(row, 'unit')).trim();
+      var val = toNum(g(row, 'value')), price = toNum(g(row, 'price'));
+      if (!val && price) val = Math.round(price * qty * 100) / 100;
+      var o = {
+        srcRow: i + 1, cat: cat, rel: rel, po: po, poDate: dt, supRaw: sup, vendorCode: vm ? vm[1] : '', vendor: (vm ? vm[2] : sup).replace(/\s+/g, ' ').trim(),
+        desc: desc.replace(/\s+/g, ' '), qty: qty, uom: uomOf(unit), rate: price, value: val, remark: rem,
+        pend: idx.pend === undefined ? null : toNum(g(row, 'pend')),
+        del: String(g(row, 'del')).trim().toUpperCase(),
+        grp: String(g(row, 'grp')).trim(), grpd: String(g(row, 'grpd')).trim(), item: String(g(row, 'item')).trim(),
+        service: unit.toUpperCase() === 'AU' || /^\s*(service charge|freight|labou?r charge)/i.test(desc)
+      };
+      out.push(o); last = o;
+    }
+    return { rows: out, sections: Object.keys(sections).length, hasPend: idx.pend !== undefined, hasGrp: idx.grp !== undefined };
+  }
+  async function parseFile(file) {
+    var name = String(file.name || '');
+    if (!/\.xlsx$/i.test(name) && !/\.xlsm$/i.test(name)) throw new Error('EXT');
+    var x = await readXlsx(await file.arrayBuffer());
+    var p = parseGrid(x.grid); if (!p) throw new Error('NOHEAD');
+    p.sheet = x.sheet; p.fileName = name;
+    // Purchasing group: Maintenance wala (jaise "Maint. & Utility S") apne aap select, nahi mile to saare
+    p.groups = {};
+    p.rows.forEach(function (r) {
+      var k = r.grp || '-'; var G = p.groups[k] || (p.groups[k] = { k: k, name: r.grpd, lines: 0, open: 0 });
+      if (!G.name && r.grpd) G.name = r.grpd; G.lines++; if (r.pend === null || r.pend > 0) G.open++;
+    });
+    var ks = Object.keys(p.groups), m = ks.filter(function (k) { return /maint/i.test(p.groups[k].name); });
+    p.sel = {}; (m.length ? m : ks).forEach(function (k) { p.sel[k] = 1; });
+    p.opt = { stage: 'Sent to Vendor', upd: false, stock: 'no' };
+    return p;
+  }
+
+  /* ---------- 3) SAP list vs app records ---------- */
+  function keyOf(po, desc) { return nrm(po) + '|' + nrm(desc); }
+  function isOpen(e) { var s = purStatusOf(e); return s !== 'Received' && s !== 'Cancelled'; }
+  function visible(p) { return p.rows.filter(function (r) { return !!p.sel[r.grp || '-']; }); }
+  // har SAP line ke liye karna kya hai: new / recv (SAP me maal aa gaya) / cancel (SAP me delete) / upd / have / done / ignore
+  function classify(p) {
+    var have = {}, seen = {}, used = [], haveItem = {};
+    (data.sparePurchase || []).forEach(function (r) { if (!r || !r.po) return; var k = keyOf(r.po, r.desc); (have[k] = have[k] || []).push(r); if (r.poItem) haveItem[nrm(r.po) + '#' + String(r.poItem).trim()] = r; });   // poItem se bhi pehchano: naam alag ho tab bhi dobara add na ho
+    p.rows.forEach(function (r) { r.exist = null; r.act = ''; });
+    var vis = visible(p);
+    vis.filter(function (r) { return !r.del; }).forEach(function (r) {
+      var k = keyOf(r.po, r.desc); seen[k] = (seen[k] || 0) + 1;
+      var ex = (have[k] || [])[seen[k] - 1];            // same PO + same item file me 2 baar ho to 2 existing se match
+      if (!ex && r.item) { var hx = haveItem[nrm(r.po) + '#' + String(r.item).trim()]; if (hx && used.indexOf(hx) < 0) ex = hx; }
+      if (ex) { r.exist = ex; used.push(ex); }
+    });
+    vis.filter(function (r) { return r.del; }).forEach(function (r) {
+      var ex = (have[keyOf(r.po, r.desc)] || []).filter(function (e) { return used.indexOf(e) < 0; })[0];
+      if (ex) { r.exist = ex; used.push(ex); }
+    });
+    vis.forEach(function (r) {
+      var done = r.pend !== null && r.pend <= 0;
+      if (r.del) r.act = (r.exist && isOpen(r.exist)) ? 'cancel' : 'ignore';
+      else if (r.exist) r.act = !isOpen(r.exist) ? 'have' : (done ? 'recv' : 'upd');
+      else r.act = done ? 'done' : 'new';
+    });
+    // naya PO line ko Requirement se jodna (naam alag ho tab bhi): pehle user ki chuni hui, phir same naam, phir milta-julta naam / material code
+    var reqUsed = [];
+    var openReqs = (data.sparePurchase || []).filter(function (e) { return e && !e.po && purStatusOf(e) === 'Planned'; });
+    p.reqList = openReqs;
+    var toks = function (t) { return normalizePartText(t).split(' ').filter(function (x) { return x && !/^(for|the|of|and|with|nos|no|pcs|set|type)$/.test(x); }); };
+    var score = function (r, e) {
+      var A = toks(r.desc), B = toks((e.desc || '') + ' ' + (e.spec || '') + ' ' + (e.refInfo || ''));
+      if (!A.length || !B.length) return 0;
+      if (A.some(function (t) { return t.length >= 5 && /\d/.test(t) && /[a-z]/.test(t) && B.indexOf(t) >= 0; })) return 1;   // material code (jaise MK02802) milta hai
+      var c = A.filter(function (t) { return B.indexOf(t) >= 0; }).length, m = Math.min(A.length, toks((e.desc || '') + ' ' + (e.spec || '')).length || 1);
+      return c >= 2 ? c / m : 0;
+    };
+    vis.forEach(function (r) { r.req = null; r.reqSug = false; });
+    vis.forEach(function (r) {   // 1) user ne dropdown se jo chuna
+      if (r.act !== 'new' || r.service || r.reqPick === undefined || r.reqPick === 'none') return;
+      var e = openReqs[Number(r.reqPick)]; if (e && reqUsed.indexOf(e) < 0) { r.req = e; reqUsed.push(e); }
+    });
+    vis.forEach(function (r) {   // 2) bilkul same naam
+      if (r.act !== 'new' || r.service || r.req || r.reqPick !== undefined) return;
+      var m = openReqs.filter(function (e) { return reqUsed.indexOf(e) < 0 && nrm(e.desc) === nrm(r.desc); })[0];
+      if (m) { r.req = m; reqUsed.push(m); }
+    });
+    vis.forEach(function (r) {   // 3) milta-julta naam (sirf jab ek hi saaf dawedar ho)
+      if (r.act !== 'new' || r.service || r.req || r.reqPick !== undefined) return;
+      var sc = openReqs.filter(function (e) { return reqUsed.indexOf(e) < 0; }).map(function (e) { return { e: e, s: score(r, e) }; }).filter(function (x) { return x.s >= 0.75; }).sort(function (a, b) { return b.s - a.s; });
+      if (sc.length && (sc.length === 1 || sc[0].s - sc[1].s >= 0.2)) { r.req = sc[0].e; r.reqSug = true; reqUsed.push(sc[0].e); }
+    });
+    return vis;
+  }
+
+  /* ---------- 4) preview + import screen ---------- */
+  var BOX = 'purXlBox', CUR = null;
+  function money(n) { return '₹ ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+  function lastBatch() {
+    var best = null;
+    (data.sparePurchase || []).forEach(function (r) { if (r && r.impBatch && (!best || r.impBatch > best)) best = r.impBatch; });
+    return best;
+  }
+  function batchRows(b) { return (data.sparePurchase || []).filter(function (r) { return r && r.impBatch === b; }); }
+  function closeBox() { var o = document.getElementById(BOX); if (o) o.remove(); CUR = null; }
+  function msg(t, bad) { var m = document.getElementById('pxMsg'); if (m) { m.textContent = t; m.style.color = bad ? '#b91c1c' : '#0f766e'; } }
+  function readOpt() {
+    if (!CUR) return;
+    var a = document.getElementById('pxStage'), b = document.getElementById('pxUpd'), c = document.getElementById('pxStock');
+    if (a) CUR.opt.stage = a.value; if (b) CUR.opt.upd = b.checked; if (c) CUR.opt.stock = c.value;
+  }
+  var ACT = {
+    'new': ['Naya', '#15803d'], recv: ['📦 SAP me maal aa gaya → Received', '#1d4ed8'], cancel: ['🗑 SAP me delete → Cancel', '#b91c1c'],
+    upd: ['Pehle se hai (open)', '#475569'], have: ['✓ Pehle se hai (band)', '#94a3b8']
+  };
+  function render() {
+    var p = CUR, vis = classify(p), old = document.getElementById(BOX), keepScroll = old ? (old.firstChild.querySelector('.pxScroll') || {}).scrollTop : 0;
+    if (old) old.remove();
+    var cnt = { 'new': 0, recv: 0, cancel: 0, upd: 0, have: 0, done: 0, ignore: 0 };
+    vis.forEach(function (r) { cnt[r.act]++; });
+    var box = document.createElement('div'); box.id = BOX;
+    box.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:100000;overflow:auto;padding:8px';
+    var trs = '', shown = vis.filter(function (r) { return r.act !== 'done' && r.act !== 'ignore'; });
+    var PRI = { recv: 0, cancel: 1, 'new': 2, upd: 3, have: 4 };
+    var defChk = function (r) { return r.act === 'new' ? !r.service : r.act === 'recv'; };
+    var byPo = {}, order = [];
+    shown.forEach(function (r) { var k = r.po || '-'; if (!byPo[k]) { byPo[k] = []; order.push(k); } byPo[k].push(r); });
+    var minPri = function (k) { return Math.min.apply(null, byPo[k].map(function (x) { return PRI[x.act]; })); };
+    order.sort(function (x, y) { return minPri(x) - minPri(y); });   // kaam wale PO upar, pehle se maujood neeche
+    order.forEach(function (k) {
+      var L = byPo[k], f = L[0], tot = L.reduce(function (a, r) { return a + (r.value || 0); }, 0);
+      var pick = L.some(function (r) { return !(r.act === 'have' || r.act === 'upd'); }), on = L.some(defChk);
+      var sm = [['new', 'naye'], ['recv', 'Received'], ['cancel', 'Cancel'], ['upd', 'open'], ['have', 'band']].map(function (c) { var n = L.filter(function (r) { return r.act === c[0]; }).length; return n ? n + ' ' + c[1] : ''; }).filter(Boolean).join(' · ');
+      trs += '<tr><td colspan="8" style="background:#e0e7ff;padding:6px 8px;color:#1e3a8a;border-top:2px solid #94a3b8">' +
+        '<label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="checkbox" class="px-po" data-po="' + esc(k) + '" ' + (pick ? (on ? 'checked' : '') : 'disabled') + '>' +
+        '<b style="font-size:13px">🧾 PO ' + esc(k) + '</b><span>' + esc(fmtDate(f.poDate)) + '</span><span>🏭 ' + esc(f.vendor) + '</span>' +
+        '<span style="background:#fff;border-radius:10px;padding:1px 8px"><b>' + L.length + '</b> item</span><span style="background:#fff;border-radius:10px;padding:1px 8px">' + money(tot) + '</span>' +
+        (f.cat ? '<span style="color:#475569">📂 ' + esc(f.cat) + '</span>' : '') + '<span style="color:#475569">' + esc(sm) + '</span></label></td></tr>';
+      L.forEach(function (r, n) {
+        var i = p.rows.indexOf(r), a = ACT[r.act], dim = r.act === 'have' || r.act === 'upd';
+        var st = '<span style="color:' + a[1] + ';font-weight:700">' + a[0] + '</span>' + (r.act === 'new' && r.service ? '<br><span style="color:#b45309">Service / Freight</span>' : '') + (r.act === 'new' && !r.service && p.reqList && p.reqList.length ? '<br><select class="px-req" data-i="' + i + '" style="max-width:260px;font-size:11px;padding:2px;margin-top:2px;border:1px solid ' + (r.req ? '#1d4ed8' : '#f59e0b') + ';border-radius:5px"><option value="none">➕ Alag naya record banao</option>' + p.reqList.map(function (e, qi) { var taken = vis.some(function (o) { return o !== r && o.req === e; }); return taken ? '' : '<option value="' + qi + '"' + (r.req === e ? ' selected' : '') + '>🔗 ' + esc((e.desc || '') + (e.spec ? ' - ' + e.spec : '') + ' (' + e.qty + ')') + '</option>'; }).join('') + '</select>' + (r.req ? '<br><small style="color:#1d4ed8">📝 Requirement se judega' + (r.reqSug ? ' (milta-julta naam, check kar lo)' : '') + '</small>' : '<br><small style="color:#b45309">⚠ Requirement chuno, warna alag record banega</small>') : (r.req ? '<br><small style="color:#1d4ed8">📝 Requirement se judega</small>' : '')) +
+          (r.exist && r.act !== 'new' ? '<br><small>' + esc(purStatusOf(r.exist)) + '</small>' : '') +
+          (r.pend !== null && r.pend > 0 && r.pend < r.qty ? '<br><small style="color:#b45309">Baki ' + esc(String(r.pend)) + ' / ' + esc(String(r.qty)) + '</small>' : '');
+        trs += '<tr data-i="' + i + '" data-po="' + esc(k) + '" style="border-top:1px solid #e2e8f0' + (dim ? ';background:#f8fafc;color:#64748b' : '') + '">' +
+          '<td style="padding-left:22px"><input type="checkbox" class="px-on" ' + (dim ? 'disabled' : (defChk(r) ? 'checked' : '')) + '></td>' +
+          '<td style="color:#64748b">' + (n + 1) + (r.item ? '<small> (' + esc(r.item) + ')</small>' : '') + '</td>' +
+          '<td style="min-width:220px">' + esc(r.desc) + (r.remark ? '<br><small style="color:#b45309">' + esc(r.remark) + '</small>' : '') + '</td>' +
+          '<td style="text-align:right;white-space:nowrap"><b>' + esc(String(r.qty)) + '</b> ' + esc(r.uom) + '</td>' +
+          '<td style="text-align:right">' + esc(Number(r.rate || 0).toLocaleString('en-IN')) + '</td>' +
+          '<td style="text-align:right">' + esc(Number(r.value || 0).toLocaleString('en-IN')) + '</td>' +
+          '<td>' + esc(r.rel) + '</td><td>' + st + '</td></tr>';
+      });
+    });
+    var lb = lastBatch(), lbN = lb ? batchRows(lb).filter(function (r) { return r.updatedAt === r.impAt; }).length : 0;
+    var sel = 'padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px', O = p.opt;
+    var gk = Object.keys(p.groups).sort();
+    var gHtml = p.hasGrp ? '<div style="margin-bottom:8px"><b>Purchasing Group:</b> ' + gk.map(function (k) {
+      var G = p.groups[k];
+      return '<label style="display:inline-flex;gap:4px;align-items:center;margin:2px 10px 2px 0"><input type="checkbox" class="px-grp" data-k="' + esc(k) + '" ' + (p.sel[k] ? 'checked' : '') + '> <b>' + esc(k) + '</b> ' + esc(G.name) + ' <small style="color:#64748b">(' + G.lines + ' line, ' + G.open + ' pending)</small></label>';
+    }).join('') + '</div>' : '';
+    var chips = [['new', 'Naye'], ['recv', 'Received hone layak'], ['cancel', 'SAP me delete'], ['upd', 'Open, pehle se'], ['have', 'Band, pehle se']].map(function (c) { return '<b>' + cnt[c[0]] + '</b> ' + c[1]; }).join(' · ');
+    box.innerHTML = '<div style="background:#fff;color:#0f172a;border-radius:12px;max-width:1150px;margin:0 auto;padding:12px;font-size:12px">' +
+      '<style>#purXlBox th,#purXlBox td{padding:4px 8px;vertical-align:top}</style>' +
+      '<div style="font-size:15px;font-weight:800;margin-bottom:4px">📥 SAP Excel → Purchase module update</div>' +
+      '<div style="color:#475569;margin-bottom:8px">File: <b>' + esc(p.fileName) + '</b> · ' + p.rows.length + ' line(s). ' + (p.hasPend ? 'SAP ke "Still to be delivered" se pata chalta hai maal aaya ya nahi. ' : '') + 'Same PO + item dobara nahi judta.</div>' + gHtml +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
+        '<label>Naye items ka stage: <select id="pxStage" style="' + sel + '"><option value="Sent to Vendor"' + (O.stage === 'Sent to Vendor' ? ' selected' : '') + '>Sent to Vendor (maal baaki)</option><option value="PO Created"' + (O.stage === 'PO Created' ? ' selected' : '') + '>PO Created (vendor ko bhejna baaki)</option></select></label>' +
+        (cnt.recv ? '<label>Received par stock Inventory me: <select id="pxStock" style="' + sel + '"><option value="no"' + (O.stock === 'no' ? ' selected' : '') + '>Add mat karo (stock maine khud update kiya)</option><option value="yes"' + (O.stock === 'yes' ? ' selected' : '') + '>Add karo (naya stock jodo)</option></select></label>' : '') +
+        '<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="pxUpd"' + (O.upd ? ' checked' : '') + '> Open records ka Qty / Amount / Vendor / Remark update karo</label>' +
+        '<button type="button" class="secondary" id="pxAll">Sab select</button><button type="button" class="secondary" id="pxNone">Sab hatao</button>' +
+      '</div>' +
+      '<div style="margin-bottom:4px">' + chips + ' <span style="color:#64748b">· (SAP me pehle hi deliver ho chuke, app me nahi the: ' + cnt.done + ' — chhod diye)</span></div>' +
+      '<div id="pxSum" style="font-weight:700;margin-bottom:6px"></div>' +
+      '<div class="pxScroll" style="overflow:auto;max-height:50vh;border:1px solid #e2e8f0;border-radius:8px"><table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr style="background:#f1f5f9;text-align:left;position:sticky;top:0;z-index:1"><th>✔</th><th>#</th><th>Material</th><th style="text-align:right">Qty</th><th style="text-align:right">Rate</th><th style="text-align:right">Amount</th><th>Rel.</th><th>Kya hoga</th></tr></thead><tbody>' + (trs || '<tr><td colspan="8" style="padding:14px;text-align:center;color:#64748b">Is group me app ko badalne layak kuch nahi mila — sab pehle se updated hai.</td></tr>') + '</tbody></table></div>' +
+      '<div id="pxMsg" style="margin:8px 0;font-weight:700;color:#0f766e"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" id="pxGo">Apply Selected</button>' +
+      (lbN ? '<button type="button" class="danger" id="pxUndo">↩ Pichle import ke naye ' + lbN + ' record wapas lo</button>' : '') +
+      '<button type="button" class="secondary" id="pxClose">Close</button></div></div>';
+    document.body.appendChild(box);
+    var sc = box.querySelector('.pxScroll'); if (sc && keepScroll) sc.scrollTop = keepScroll;
+    sumUpdate();
+  }
+  function selected() {
+    var out = [];
+    [].slice.call(document.querySelectorAll('#' + BOX + ' tbody tr[data-i]')).forEach(function (tr) {
+      var cb = tr.querySelector('.px-on'); if (cb && cb.checked && !cb.disabled) out.push(CUR.rows[Number(tr.dataset.i)]);
+    });
+    return out;
+  }
+  function sumUpdate() {
+    if (!CUR) return;
+    var s = selected(), c = { 'new': 0, recv: 0, cancel: 0 }, tot = 0;
+    s.forEach(function (r) { c[r.act]++; if (r.act === 'new') tot += r.value || 0; });
+    var el = document.getElementById('pxSum'); if (el) el.textContent = 'Select: ' + c['new'] + ' naye (Amount ' + money(tot) + ') · ' + c.recv + ' Received · ' + c.cancel + ' Cancel';
+  }
+  function doImport() {
+    if (typeof mmsGuardSave === 'function' && !mmsGuardSave('sparePurchase')) return;
+    readOpt();
+    var O = CUR.opt, sel = selected(), vis = visible(CUR), now = new Date().toISOString(), today = purToday();
+    var nw = sel.filter(function (r) { return r.act === 'new'; }), rc = sel.filter(function (r) { return r.act === 'recv'; }), cn = sel.filter(function (r) { return r.act === 'cancel'; });
+    var upRows = O.upd ? vis.filter(function (r) { return r.act === 'upd'; }) : [];
+    if (!nw.length && !rc.length && !cn.length && !upRows.length) return msg('Koi item select nahi hai.', true);
+    var rcStock = rc.filter(function (r) { return !r.service; }).length;
+    if (!confirm(nw.length + ' naye item "' + O.stage + '" me jodein\n' + rc.length + ' item Received mark karein' + (rc.length ? (O.stock === 'yes' ? ' (stock Inventory me add hoga: ' + rcStock + ')' : ' (stock add nahi hoga)') : '') + '\n' + cn.length + ' item Cancel karein' + (upRows.length ? '\n' + upRows.length + ' open record update karein' : '') + '\n\nTheek hai?')) return;
+    if (!Array.isArray(data.sparePurchase)) data.sparePurchase = [];
+    var batch = 'xl-' + now, sno = nextPurchaseSno(), added = 0, recvd = 0, canc = 0, changed = 0, stockAdded = 0;
+    var linked = 0;
+    nw.forEach(function (r, i) {
+      var q = r.req;
+      if (q && purStatusOf(q) === 'Planned' && !q.po) {   // Requirement ko hi PO bana do
+        q.status = O.stage; q.po = r.po; q.poItem = r.item; q.poDate = r.poDate; q.ordDate = r.poDate; q.vendor = r.vendor; q.vendorCode = r.vendorCode;
+        q.sapDesc = r.desc; q.qty = r.qty; q.uom = r.uom; q.cost = r.value; q.rate = r.rate; q.sentDate = O.stage === 'Sent to Vendor' ? (r.poDate || today) : ''; q.relState = r.rel; q.sapPending = r.pend;
+        q.remark = ((q.remark || '') + (r.remark ? ' | ' + r.remark : '')).replace(/^ \| /, ''); q.updatedAt = now; linked++;
+        return;
+      }
+      data.sparePurchase.push({
+        id: 'pur-xl-' + Date.now() + '-' + i, sno: sno++, desc: r.desc, spec: '', qty: r.qty, uom: r.uom, urgency: 'Normal', source: 'Manual',
+        refInfo: r.cat || '', reqDate: r.poDate || today, status: O.stage, prNo: '', prDate: '', po: r.po, poItem: r.item, poDate: r.poDate, ordDate: r.poDate,
+        vendor: r.vendor, vendorCode: r.vendorCode, sentDate: O.stage === 'Sent to Vendor' ? (r.poDate || today) : '', expDate: '', recDate: '', recQty: 0,
+        cost: r.value, rate: r.rate, challan: '', remark: r.remark, relState: r.rel, sapPending: r.pend, impBatch: batch, impAt: now, updatedAt: now
+      });
+      added++;
+    });
+    rc.forEach(function (r) {
+      var e = r.exist; if (!isOpen(e)) return;
+      e.status = 'Received'; e.recDate = today; e.recQty = r.qty || e.qty; e.recFromSap = true; e.sapPending = 0;
+      if (r.value) e.cost = r.value;
+      e.remark = ((e.remark || '') + ' | SAP export ' + today + ': maal deliver (GR) ho chuka').replace(/^ \| /, '');
+      e.stockAdded = false;
+      if (O.stock === 'yes' && !r.service) { try { if (purchaseAddToInventory(e, true)) stockAdded++; } catch (x) { console.warn('pur xl stock', x); } }
+      e.updatedAt = now; recvd++;
+    });
+    cn.forEach(function (r) {
+      var e = r.exist; if (!isOpen(e)) return;
+      e.status = 'Cancelled'; e.remark = ((e.remark || '') + ' | SAP export ' + today + ': PO line delete / block hai').replace(/^ \| /, ''); e.updatedAt = now; canc++;
+    });
+    upRows.forEach(function (r) {
+      var e = r.exist, ch = false;
+      function set(k, v) { if (v !== '' && v != null && e[k] !== v) { e[k] = v; ch = true; } }
+      set('qty', r.qty); set('cost', r.value); set('rate', r.rate); set('vendor', r.vendor); set('vendorCode', r.vendorCode); set('remark', r.remark);
+      if (r.pend !== null) set('sapPending', r.pend);
+      if (r.item) set('poItem', r.item);
+      if (r.poDate && !e.poDate) { e.poDate = r.poDate; e.ordDate = r.poDate; ch = true; }
+      if (ch) { e.updatedAt = now; changed++; }
+    });
+    try { persist('sparePurchase'); } catch (x) { }
+    purTab = nw.length ? O.stage : (recvd ? 'Received' : purTab); try { renderPurchaseTable(); } catch (x) { }
+    try { if (typeof renderSparePartsTable === 'function') renderSparePartsTable(); } catch (x) { }
+    closeBox();
+    purToast('✅ SAP update ho gaya: ' + added + ' naye' + (linked ? ' (' + linked + ' Requirement se jude)' : '') + ', ' + recvd + ' Received' + (stockAdded ? ' (' + stockAdded + ' ka stock add)' : '') + ', ' + canc + ' Cancel' + (O.upd ? ', ' + changed + ' update' : '') + '.');
+  }
+  function doUndo() {
+    if (typeof mmsGuardDelete === 'function' && !mmsGuardDelete('sparePurchase')) return;
+    var b = lastBatch(); if (!b) return;
+    var rows = batchRows(b).filter(function (r) { return r.updatedAt === r.impAt; });   // jin me aapne baad me kuch badla nahi
+    if (!rows.length) return msg('Wapas lene layak koi record nahi (sab badal chuke hain).', true);
+    if (!confirm('Pichle Excel import ke ' + rows.length + ' naye record delete ho jayenge (jinhe aapne edit / aage nahi badhaya). Received / Cancel kiye gaye purane records wapas nahi hote. Theek hai?')) return;
+    data.sparePurchase = data.sparePurchase.filter(function (r) { return rows.indexOf(r) < 0; });
+    try { persist('sparePurchase'); } catch (x) { }
+    try { renderPurchaseTable(); } catch (x) { }
+    closeBox(); purToast('↩ ' + rows.length + ' record wapas le liye gaye.');
+  }
+
+  /* ---------- 5) button -> file chooser ---------- */
+  function errText(e) {
+    var m = String(e && e.message || e);
+    if (m === 'EXT') return 'Sirf .xlsx file chalegi. Purani .xls ho to Excel me kholkar "Save As → Excel Workbook (.xlsx)" karo.';
+    if (m === 'NOHEAD') return 'Heading nahi mili. Excel me "Short Text" aur "Order Quantity" column hone chahiye (SAP export jaisa).';
+    if (m === 'NOINFLATE') return 'Is browser me Excel padhna support nahi. Chrome / Edge ko update karke dobara try karo.';
+    return 'File padh nahi paye (' + m + '). Kya ye sahi .xlsx file hai?';
+  }
+  window.purExcelImport = function () {
+    if (typeof mmsGuardSave === 'function' && !mmsGuardSave('sparePurchase')) return;
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    inp.onchange = async function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      try { var p = await parseFile(f); if (!p.rows.length) return alert('File me koi item line nahi mili.'); CUR = p; render(); }
+      catch (e) { console.warn('pur xl', e); alert(errText(e)); }
+    };
+    inp.click();
+  };
+  window.__purXl = { readXlsx: readXlsx, parseGrid: parseGrid, parseFile: parseFile, classify: classify };   // testing ke liye
+
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.id || !document.getElementById(BOX)) return;
+    if (t.id === 'pxClose') closeBox();
+    else if (t.id === 'pxGo') doImport();
+    else if (t.id === 'pxUndo') doUndo();
+    else if (t.id === 'pxAll') { [].slice.call(document.querySelectorAll('#' + BOX + ' .px-on')).forEach(function (c) { if (!c.disabled) c.checked = true; }); [].slice.call(document.querySelectorAll('#' + BOX + ' .px-po')).forEach(function (c) { if (!c.disabled) c.checked = true; }); sumUpdate(); }
+    else if (t.id === 'pxNone') { [].slice.call(document.querySelectorAll('#' + BOX + ' .px-on,#' + BOX + ' .px-po')).forEach(function (c) { c.checked = false; }); sumUpdate(); }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.classList || !document.getElementById(BOX)) return;
+    if (t.classList.contains('px-req')) { readOpt(); CUR.rows[Number(t.getAttribute('data-i'))].reqPick = t.value; render(); }
+    else if (t.classList.contains('px-on')) sumUpdate();
+    else if (t.classList.contains('px-po')) {   // poore PO ke saare items ek saath select / unselect
+      var po = t.getAttribute('data-po');
+      [].slice.call(document.querySelectorAll('#' + BOX + ' tr[data-i]')).forEach(function (tr) { if (tr.getAttribute('data-po') === po) { var c = tr.querySelector('.px-on'); if (c && !c.disabled) c.checked = t.checked; } });
+      sumUpdate();
+    }
+    else if (t.classList.contains('px-grp')) {   // group badla -> list dobara banao
+      readOpt(); var k = t.getAttribute('data-k'); if (t.checked) CUR.sel[k] = 1; else delete CUR.sel[k]; render();
+    }
+  });
+})();
+</script>
+<style>
+/* v246-powise: Purchase module - PO-wise view (ek PO ke neeche uske saare materials) */
+#sparePurchase .purCards.po{display:block}
+#sparePurchase .poKpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:2px 0 10px}
+#sparePurchase .poK{padding:10px 12px;border-radius:12px;background:linear-gradient(160deg,#143252,#0e2238);border:1px solid #2a4a6b;color:#e6f0fa}
+#sparePurchase .poK b{display:block;font-size:20px;color:#fff;line-height:1.2}
+#sparePurchase .poK span{font-size:11.5px;color:#9cc2e6}
+#sparePurchase .poK.warn b{color:#fdba74}
+#sparePurchase .poTools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+#sparePurchase .poTools button{padding:6px 12px;font-size:12.5px}
+#sparePurchase details.poCard{margin:0 0 12px;border-radius:16px;background:linear-gradient(160deg,#143252,#0e2238);border:1px solid #2a4a6b;border-left:5px solid var(--c);color:#e6f0fa;box-shadow:0 6px 16px rgba(5,15,30,.25);overflow:hidden}
+#sparePurchase details.poCard>summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;gap:7px}
+#sparePurchase details.poCard>summary::-webkit-details-marker{display:none}
+#sparePurchase .poR1{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+#sparePurchase .poNo{font-size:16px;font-weight:800;color:#fff}
+#sparePurchase .poCaret{display:inline-block;transition:transform .15s;color:#9cc2e6}
+#sparePurchase details[open]>summary .poCaret{transform:rotate(90deg)}
+#sparePurchase .poVen{font-weight:700;color:#cfe3f6;word-break:break-word}
+#sparePurchase .poAmt{margin-left:auto;font-size:16px;font-weight:800;color:#fff;white-space:nowrap}
+#sparePurchase .poR2{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}
+#sparePurchase .poChip{padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.12);color:#cfe3f6;font-weight:600;white-space:nowrap}
+#sparePurchase .poChip.warn{background:rgba(251,146,60,.22);color:#fed7aa}
+#sparePurchase .poChip.bad{background:rgba(248,113,113,.22);color:#fecaca}
+#sparePurchase .poChip.ok{background:rgba(74,222,128,.2);color:#bbf7d0}
+#sparePurchase .poBar{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}
+#sparePurchase .poBar i{display:block;height:100%;background:#4ade80}
+#sparePurchase .poBody{border-top:1px solid rgba(255,255,255,.12);padding:6px 10px 10px}
+#sparePurchase .poScroll{overflow-x:auto}
+#sparePurchase table.poT,#sparePurchase table.poT thead,#sparePurchase table.poT tbody,#sparePurchase table.poT tr{background:transparent!important;box-shadow:none!important}
+#sparePurchase table.poT{width:100%;min-width:560px;border-collapse:collapse;font-size:13px;color:#e6f0fa!important;border:0!important}
+#sparePurchase table.poT th{text-align:left;font-size:11.5px;color:#9cc2e6!important;font-weight:600;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.15);background:transparent!important}
+#sparePurchase table.poT td{padding:7px 8px;border:0;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top;background:transparent!important;color:#e6f0fa!important}
+#sparePurchase table.poT td.r,#sparePurchase table.poT th.r{text-align:right;white-space:nowrap}
+#sparePurchase table.poT td b{color:#fff!important}
+#sparePurchase table.poT small{display:block;color:#9cc2e6!important}
+#sparePurchase table.poT small.w{color:#fdba74!important}
+#sparePurchase .poAct{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+#sparePurchase .poAct button{padding:5px 9px;font-size:12px;width:auto;min-width:0}
+#sparePurchase .poAct .nx{background:var(--c)!important;color:#fff!important;border:0!important;border-radius:8px;font-weight:700;filter:brightness(1.15);cursor:pointer}
+#sparePurchase .poFoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.18)}
+#sparePurchase .poFoot button{padding:9px 14px;font-weight:800;border-radius:12px;border:0;cursor:pointer;width:auto}
+#sparePurchase .poFoot .big{background:var(--c)!important;color:#fff!important;filter:brightness(1.15)}
+@media(max-width:560px){#sparePurchase .poAmt{margin-left:0}#sparePurchase .poFoot button{flex:1 1 100%}}
+</style>
+<script>
+(function () {
+  'use strict';
+  var COLLAPSED = {};      // PO number -> true (user ne band kiya). Default: sab khule, taaki har PO ke material dikhein
+  function inr(n) { return '₹ ' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+  function isSvc(r) { return String(r.uom || '').toUpperCase() === 'AU' || /^\s*(service charge|freight)/i.test(r.desc || ''); }
+  function itemNo(r) { var n = parseInt(r.poItem, 10); return isFinite(n) ? n : 1e9; }
+  function rate(r) { var q = num(r.qty); return num(r.rate) || (q ? num(r.cost) / q : 0); }
+
+  window.purPoRender = function (host, rows, all, q) {
+    var today = purToday(), tab = purTab, def = PUR_TABS.find(function (t) { return t.st === tab; }) || PUR_TABS[0], groups = {}, order = [];
+    rows.forEach(function (r) { var k = (r.po || '').trim(); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
+    var info = function (k) {   // is PO ke saare records (har stage) - progress ke liye
+      var A = all.filter(function (r) { return k && (r.po || '').trim() === k && purStatusOf(r) !== 'Cancelled'; });
+      return { total: A.length, recd: A.filter(function (r) { return purStatusOf(r) === 'Received'; }).length };
+    };
+    var firstDate = function (k) { var g = groups[k][0]; return (tab === 'Received' ? g.recDate : (g.poDate || g.ordDate)) || ''; };
+    order.sort(function (a, b) { return tab === 'Received' ? firstDate(b).localeCompare(firstDate(a)) : (firstDate(a) || '9999').localeCompare(firstDate(b) || '9999'); });   // sabse purana PO upar
+    order.forEach(function (k) { groups[k].sort(function (a, b) { return itemNo(a) - itemNo(b) || num(a.sno) - num(b.sno); }); });
+
+    var totAmt = 0, late = 0, items = rows.length;
+    order.forEach(function (k) {
+      groups[k].forEach(function (r) { totAmt += num(r.cost); });
+      var d = purDays(groups[k][0].poDate || groups[k][0].ordDate), ex = groups[k].some(function (r) { return r.expDate && r.expDate < today; });
+      if (tab !== 'Received' && ((d !== null && d >= 15) || ex)) late++;
+    });
+    var kpi = '<div class="poKpi"><div class="poK"><b>' + order.length + '</b><span>PO</span></div><div class="poK"><b>' + items + '</b><span>Material item</span></div><div class="poK"><b>' + inr(totAmt) + '</b><span>Total amount</span></div>' +
+      (tab !== 'Received' ? '<div class="poK' + (late ? ' warn' : '') + '"><b>' + late + '</b><span>PO 15+ din / late</span></div>' : '') + '</div>';
+    var tools = order.length > 1 ? '<div class="poTools"><button type="button" class="secondary" onclick="purPoAll(true)">⊞ Sab PO kholo</button><button type="button" class="secondary" onclick="purPoAll(false)">⊟ Sab PO band karo</button></div>' : '';
+
+    var cards = order.map(function (k) {
+      var L = groups[k], f = L[0], inf = info(k), amt = L.reduce(function (a, r) { return a + num(r.cost); }, 0);
+      var dt = tab === 'Received' ? f.recDate : (f.poDate || f.ordDate), days = purDays(dt), open = !COLLAPSED[k || '-'];
+      var exps = L.map(function (r) { return r.expDate; }).filter(Boolean).sort(), exp = exps[0] || '';
+      var chips = '';
+      if (dt) chips += '<span class="poChip">📅 ' + esc(fmtDate(dt)) + '</span>';
+      if (tab !== 'Received' && days !== null) chips += '<span class="poChip' + (days >= 30 ? ' bad' : days >= 15 ? ' warn' : '') + '">⏳ ' + days + ' din</span>';
+      if (tab === 'Sent to Vendor') chips += exp ? '<span class="poChip' + (exp < today ? ' bad' : '') + '">🚚 Expected ' + esc(fmtDate(exp)) + (exp < today ? ' · Late' : '') + '</span>' : '<span class="poChip">Expected date nahi</span>';
+      if (f.refInfo && L.every(function (r) { return r.refInfo === f.refInfo; })) chips += '<span class="poChip">📂 ' + esc(f.refInfo) + '</span>';
+      if (f.vendorCode) chips += '<span class="poChip">Vendor ' + esc(f.vendorCode) + '</span>';
+      if (k && inf.total > L.length || (k && inf.recd && tab !== 'Received')) chips += '<span class="poChip ok">✅ ' + inf.recd + ' / ' + inf.total + ' item aa chuke</span>';
+      var bar = (k && inf.total > 1) ? '<div class="poBar" title="Maal aaya"><i style="width:' + Math.round(inf.recd * 100 / inf.total) + '%"></i></div>' : '';
+      var head = '<summary><div class="poR1"><span class="poCaret">▶</span><span class="poNo">' + (k ? '🧾 PO ' + esc(k) : '📦 Bina PO number (Unit 4 / direct)') + '</span><span class="poVen">' + (f.fromUnit4 ? '🏭 Unit 4 Store' : (f.vendor ? '🏭 ' + esc(f.vendor) : '')) + '</span>' +
+        '<span class="poChip">' + L.length + ' item</span><span class="poAmt">' + (amt ? inr(amt) : '') + '</span></div><div class="poR2">' + chips + '</div>' + bar + '</summary>';
+      var nxt = tab === 'PO Created' ? ['purchaseMarkSent', '🚚 Sent'] : tab === 'Sent to Vendor' ? ['purchaseMarkReceived', '✅ Received'] : null;
+      var body = L.map(function (r, n) {
+        var i = all.indexOf(r), extra = '';
+        if (r.sapPending > 0 && r.sapPending < num(r.qty)) extra += '<small class="w">SAP me baki ' + esc(String(r.sapPending)) + ' / ' + esc(String(r.qty)) + '</small>';
+        if (tab === 'Received') extra += '<small>' + (r.recDate ? 'Aaya ' + esc(fmtDate(r.recDate)) : '') + (r.challan ? ' · Challan ' + esc(r.challan) : '') + '</small>';
+        if (r.remark) extra += '<small>' + esc(String(r.remark).slice(0, 140)) + '</small>';
+        if (r.invKey) extra += '<small style="color:#7dd3fc">📦 Inventory part: ' + esc(invName(r.invKey)) + '</small>';
+        var s = (typeof purStockHint === 'function') ? purStockHint(r) : '';
+        return '<tr><td>' + (n + 1) + (r.poItem ? '<small>(' + esc(r.poItem) + ')</small>' : '') + '</td><td><b>' + esc(r.desc) + '</b>' + (r.spec ? '<small>' + esc(r.spec) + '</small>' : '') + extra + s + '</td>' +
+          '<td class="r"><b>' + esc(String(tab === 'Received' && r.recQty ? r.recQty : r.qty)) + '</b> ' + esc(purUom(r)) + '</td><td class="r">' + (rate(r) ? Number(rate(r)).toLocaleString('en-IN') : '—') + '</td><td class="r"><b>' + (num(r.cost) ? Number(r.cost).toLocaleString('en-IN') : '—') + '</b></td>' +
+          '<td><div class="poAct">' + (nxt ? '<button type="button" class="nx" onclick="' + nxt[0] + '(' + i + ')">' + nxt[1] + '</button>' : '') +
+          (canMerge(r) ? '<button type="button" class="secondary" title="SAP wali entry se jodo (duplicate hatao)" onclick="purMergeDup(\'' + esc(r.id) + '\')">🔗</button>' : '') + '<button type="button" class="secondary" title="Inventory ke kis part se jodna hai (naam alag ho to)" onclick="purInvLink(\'' + esc(r.id) + '\')">📦</button><button type="button" class="secondary" onclick="editPurchaseRecord(' + i + ')">✏️</button><button type="button" class="danger" onclick="deletePurchaseRecord(' + i + ')">🗑</button></div></td></tr>';
+      }).join('');
+      var foot = '';
+      if (k && tab === 'PO Created') foot = '<button type="button" class="big" data-po="' + esc(k) + '" onclick="purPoBulk(this,\'sent\')">🚚 Poora PO Vendor ko bheja (' + L.length + ' item)</button>';
+      if (k && tab === 'Sent to Vendor') foot = '<button type="button" class="big" data-po="' + esc(k) + '" onclick="purPoBulk(this,\'recv\')">✅ Poora PO Received (' + L.length + ' item)</button><button type="button" class="secondary" data-po="' + esc(k) + '" onclick="purPoBulk(this,\'exp\')">📅 Expected date (poore PO ki)</button>';
+      return '<details class="poCard" style="--c:' + def.color + '" data-po="' + esc(k || '-') + '"' + (open ? ' open' : '') + '>' + head +
+        '<div class="poBody"><div class="poScroll"><table class="poT stack"><thead><tr><th>#</th><th>Material</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+        (foot ? '<div class="poFoot">' + foot + '</div>' : '') + '</div></details>';
+    }).join('');
+    host.innerHTML = kpi + tools + (cards || '<div class="purEmpty">' + (q ? 'Is search me koi record nahi mila.' : 'Is list me abhi koi record nahi hai.') + '</div>');
+    setText('purCount', order.length + ' PO · ' + items + ' item');
+  };
+  // ---- duplicate jodna: Requirement/manual PO entry + SAP se aayi alag naam wali entry -> ek record ----
+  function mergeCands(r) { return (data.sparePurchase || []).filter(function (x) { return x && x !== r && x.poItem && (x.po || '').trim() === (r.po || '').trim() && purStatusOf(x) !== 'Cancelled'; }); }
+  function canMerge(r) { return !!(r && r.po && !r.poItem && purStatusOf(r) !== 'Cancelled' && mergeCands(r).length); }
+  window.purMergeDup = function (rid) {
+    if (!purCanEdit()) return;
+    var R = (data.sparePurchase || []).filter(function (x) { return x && x.id === rid; })[0]; if (!R) return;
+    var C = mergeCands(R); if (!C.length) return purToast('Is PO me jodne layak SAP entry nahi mili.');
+    var opts = C.map(function (x) { return '<option value="' + esc(x.id) + '">(' + esc(x.poItem) + ') ' + esc(x.desc) + ' - ' + esc(String(x.qty)) + ' ' + esc(purUom(x)) + (num(x.cost) ? ' - ₹' + Number(x.cost).toLocaleString('en-IN') : '') + '</option>'; }).join('');
+    window.mmsBox('<h3>🔗 Duplicate jodo</h3><div style="font-size:13px;margin-bottom:8px">Ye entry rakhi jayegi (naam same rahega, stock isi naam se jodega):<br><b>' + esc(R.desc) + '</b> - ' + esc(String(R.qty)) + ' ' + esc(purUom(R)) + '</div>' +
+      '<div style="font-size:13px;margin-bottom:6px">PO ' + esc(R.po) + ' me SAP wali kaun si line ye hi material hai?</div><select id="purMgSel" style="width:100%;padding:8px;margin-bottom:10px">' + opts + '</select>' +
+      '<div style="font-size:12px;opacity:.85;margin-bottom:10px">SAP wali line ki Qty / Rate / Amount / Vendor / Status is entry me aa jayegi aur SAP wali alag line hat jayegi.</div>' +
+      '<div style="display:flex;gap:8px"><button type="button" class="primary" onclick="purMergeApply(\'' + esc(R.id) + '\')">✔ Jodo</button><button type="button" class="secondary" onclick="mmsBoxClose()">Cancel</button></div>');
+  };
+  // Requirement ko kisi bhi PO ki entry se jodna (PO me naam alag hai ya PO ban chuka hai)
+  window.purLinkReq = function (rid) {
+    if (!purCanEdit()) return;
+    var R = (data.sparePurchase || []).filter(function (x) { return x && x.id === rid; })[0]; if (!R) return;
+    var C = (data.sparePurchase || []).filter(function (x) { return x && x !== R && (x.po || '').trim() && purStatusOf(x) !== 'Cancelled'; });
+    if (!C.length) return purToast('Abhi koi PO entry nahi hai jisse jod sakein.');
+    var g = {}, ord = [];
+    C.forEach(function (x) { var k = x.po.trim(); if (!g[k]) { g[k] = []; ord.push(k); } g[k].push(x); });
+    ord.sort(function (a, b) { return (g[b][0].poDate || '').localeCompare(g[a][0].poDate || ''); });
+    var opts = ord.map(function (k) {
+      return '<optgroup label="PO ' + esc(k) + (g[k][0].vendor ? ' - ' + esc(g[k][0].vendor) : '') + '">' + g[k].map(function (x) {
+        return '<option value="' + esc(x.id) + '">' + (x.poItem ? '(' + esc(x.poItem) + ') ' : '') + esc(x.desc) + ' - ' + esc(String(x.qty)) + ' ' + esc(purUom(x)) + ' [' + esc(purStatusOf(x)) + ']</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    window.mmsBox('<h3>🔗 PO se jodo</h3><div style="font-size:13px;margin-bottom:8px">Ye Requirement rakhi jayegi (naam same rahega, stock isi naam se jodega):<br><b>' + esc(R.desc) + (R.spec ? ' - ' + esc(R.spec) : '') + '</b> - ' + esc(String(R.qty)) + ' ' + esc(purUom(R)) + '</div>' +
+      '<div style="font-size:13px;margin-bottom:6px">Ye material kis naam se kis PO me hai? Entry chuno:</div><select id="purMgSel" style="width:100%;padding:8px;margin-bottom:10px">' + opts + '</select>' +
+      '<div style="font-size:12px;opacity:.85;margin-bottom:10px">PO number, Qty, Rate, Amount, Vendor aur Status us entry se aa jayega aur wo alag entry hat jayegi. PO ka naam remark me "SAP name" ke roop me save rahega.</div>' +
+      '<div style="display:flex;gap:8px"><button type="button" class="primary" onclick="purMergeApply(\'' + esc(R.id) + '\')">✔ Jodo</button><button type="button" class="secondary" onclick="mmsBoxClose()">Cancel</button></div>');
+  };
+  // ---- PO entry ko Inventory ke part se jodna (PO me naam alag ho tab bhi) ----
+  function invName(key) { try { var e = purLowEntries().filter(function (x) { return x.key === key; })[0]; return e ? e.desc + (e.spec ? ' - ' + e.spec : '') : '(part nahi mila)'; } catch (x) { return ''; } }
+  function invToks(t) { return normalizePartText(t).split(' ').filter(function (x) { return x && !/^(for|the|of|and|with|nos|no|pcs|set|type)$/.test(x); }); }
+  window.purInvFilter = function (rid) {
+    var E = window.__purInvE || [], q = invToks((document.getElementById('purInvQ') || {}).value || ''), R = (data.sparePurchase || []).filter(function (x) { return x && x.id === rid; })[0] || {}, A = invToks(R.desc), best = -1, bs = 0, h = '';
+    E.forEach(function (e, i) {
+      var T = invToks(e.desc + ' ' + e.spec); if (q.length && !q.every(function (t) { return T.some(function (u) { return u.indexOf(t) >= 0; }); })) return;
+      var sc = A.filter(function (t) { return T.indexOf(t) >= 0; }).length; if (R.invKey === e.key) sc = 99; if (sc > bs) { bs = sc; best = i; }
+      h += '<option value="' + i + '">' + esc(e.desc + (e.spec ? ' - ' + e.spec : '')) + ' (Avail ' + esc(String(e.avail)) + ', Min ' + esc(String(e.min)) + ')</option>';
+    });
+    var sel = document.getElementById('purInvSel'); if (!sel) return;
+    sel.innerHTML = h || '<option value="">Koi part nahi mila</option>';
+    if (best >= 0 && bs > 0) sel.value = String(best);
+  };
+  window.purInvLink = function (rid) {
+    if (!purCanEdit()) return;
+    var R = (data.sparePurchase || []).filter(function (x) { return x && x.id === rid; })[0]; if (!R) return;
+    var E = purLowEntries().sort(function (a, b) { return a.desc.localeCompare(b.desc); });
+    if (!E.length) return purToast('Spare Inventory me koi part nahi mila.');
+    window.__purInvE = E;
+    window.mmsBox('<h3>📦 Inventory part se jodo</h3><div style="font-size:13px;margin-bottom:8px">PO me naam: <b>' + esc(R.desc) + '</b>' + (R.po ? ' (PO ' + esc(R.po) + ')' : '') + '<br>Received hone par stock jis part me judega, wo chuno:</div>' +
+      '<input id="purInvQ" placeholder="Part ka naam search karo" oninput="purInvFilter(\'' + esc(R.id) + '\')" style="width:100%;padding:8px;margin-bottom:8px;box-sizing:border-box">' +
+      '<select id="purInvSel" size="8" style="width:100%;padding:4px;margin-bottom:10px"></select>' +
+      (R.invKey ? '<div style="font-size:12px;margin-bottom:8px">Abhi linked: <b>' + esc(invName(R.invKey)) + '</b></div>' : '') +
+      '<div style="font-size:12px;opacity:.85;margin-bottom:10px">PO ka naam waisa hi rahega. Sirf stock add aur "low stock ka PO ban chuka hai" ki pehchan is part se hogi.</div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" onclick="purInvApply(\'' + esc(R.id) + '\')">✔ Jodo</button>' + (R.invKey ? '<button type="button" class="danger" onclick="purInvClear(\'' + esc(R.id) + '\')">Link hatao</button>' : '') + '<button type="button" class="secondary" onclick="mmsBoxClose()">Cancel</button></div>');
+    purInvFilter(R.id);
+  };
+  window.purInvApply = function (rid) {
+    var R = (data.sparePurchase || []).filter(function (x) { return x && x.id === rid; })[0], sel = document.getElementById('purInvSel'), e = (window.__purInvE || [])[Number(sel && sel.value)];
+    if (!R || !e) return purToast('Pehle list se part chuno.');
+    R.invKey = e.key; R.updatedAt = new Date().toISOString();
+    try { persist('sparePurchase'); } catch (x) { }
+    window.mmsBoxClose(); renderPurchaseTable(); purToast('✅ Jud gaya: ' + e.desc);
+  };
+  window.purInvClear = function (rid) {
+    var R = (data.sparePurchase || []).filter(function (x) { return x && x.id === rid; })[0]; if (!R) return;
+    delete R.invKey; R.updatedAt = new Date().toISOString();
+    try { persist('sparePurchase'); } catch (x) { }
+    window.mmsBoxClose(); renderPurchaseTable(); purToast('Link hata diya.');
+  };
+  window.purMergeApply = function (rid) {
+    var P = data.sparePurchase || [], R = P.filter(function (x) { return x && x.id === rid; })[0], sel = document.getElementById('purMgSel'); if (!R || !sel) return;
+    var S = P.filter(function (x) { return x && x.id === sel.value; })[0]; if (!S || S === R) return;
+    var rk = { 'Planned': 0, 'PO Created': 1, 'Sent to Vendor': 2, 'Received': 3 };
+    ['invKey', 'po', 'poItem', 'poDate', 'ordDate', 'qty', 'uom', 'rate', 'cost', 'vendor', 'vendorCode', 'relState', 'sapPending', 'sentDate', 'expDate', 'recDate', 'recQty', 'challan', 'recFromSap', 'stockAdded'].forEach(function (k) { if (S[k] !== undefined && S[k] !== null && S[k] !== '') R[k] = S[k]; });
+    if ((rk[purStatusOf(S)] || 0) >= (rk[purStatusOf(R)] || 0)) R.status = purStatusOf(S);
+    R.sapDesc = S.desc;
+    R.remark = ((R.remark || '') + ' | SAP name: ' + S.desc).replace(/^ \| /, '');
+    R.updatedAt = new Date().toISOString();
+    data.sparePurchase = P.filter(function (x) { return x !== S; });
+    try { persist('sparePurchase'); } catch (x) { }
+    window.mmsBoxClose(); purTab = purStatusOf(R); renderPurchaseTable(); purToast('✅ Dono entry ek ho gayi.');
+  };
+  window.purPoAll = function (openAll) {
+    document.querySelectorAll('#purMain details.poCard').forEach(function (d) { d.open = openAll; var k = d.getAttribute('data-po'); if (openAll) delete COLLAPSED[k]; else COLLAPSED[k] = true; });
+  };
+  document.addEventListener('toggle', function (e) {   // user ne PO kholi / band ki -> search / refresh par yaad rahe
+    var d = e.target; if (!d || !d.classList || !d.classList.contains('poCard')) return;
+    var k = d.getAttribute('data-po'); if (d.open) delete COLLAPSED[k]; else COLLAPSED[k] = true;
+  }, true);
+
+  // ---- poore PO par ek saath action ----
+  window.purPoBulk = function (btn, kind) {
+    if (!purCanEdit()) return;
+    var po = btn.getAttribute('data-po') || '', st = kind === 'sent' ? 'PO Created' : 'Sent to Vendor';
+    var L = (data.sparePurchase || []).filter(function (r) { return (r.po || '').trim() === po && purStatusOf(r) === st; });
+    if (!L.length) return;
+    var f = L[0], tot = L.reduce(function (a, r) { return a + num(r.cost); }, 0);
+    var note = '<b>PO ' + esc(po) + '</b> · ' + L.length + ' item' + (tot ? ' · ' + inr(tot) : '') + '<br>' + L.slice(0, 15).map(function (r) { return '• ' + esc(r.desc) + ' <small>(' + esc(String(r.qty)) + ' ' + esc(purUom(r)) + ')</small>'; }).join('<br>') + (L.length > 15 ? '<br>… +' + (L.length - 15) + ' aur' : '');
+    var fin = function (tab, msg) { try { persist('sparePurchase'); } catch (x) { } purTab = tab; renderPurchaseTable(); try { if (typeof renderSparePartsTable === 'function') renderSparePartsTable(); } catch (x) { } purToast(msg); };
+    var now = function () { return new Date().toISOString(); };
+    if (kind === 'sent') {
+      purStepModal({ title: 'Poora PO Vendor ko bheja', sub: 'PO ' + po + ' ke saare items Sent to Vendor me jayenge', icon: '🚚', color: '#b45309', note: note, ok: '✔ ' + L.length + ' item Sent karo',
+        fields: [{ id: 'vendor', label: 'Vendor / Supplier Name', req: 1, value: f.vendor || '', half: 1 }, { id: 'sent', label: 'PO Vendor ko kab bheja', type: 'date', req: 1, value: purToday(), half: 1 }, { id: 'exp', label: 'Expected Delivery Date', type: 'date', hint: 'Pata na ho to khali chhodo', half: 1 }],
+        onOk: function (v) { if (!purOk(v.sent)) return 'Sent date sahi bharo.';
+          L.forEach(function (r) { r.status = 'Sent to Vendor'; r.vendor = v.vendor; r.sentDate = v.sent; r.expDate = purOk(v.exp) ? v.exp : (r.expDate || ''); r.updatedAt = now(); });
+          fin('Sent to Vendor', '✅ PO ' + po + ': ' + L.length + ' item Sent to Vendor me gaye'); } });
+    } else if (kind === 'exp') {
+      purStepModal({ title: 'Expected Delivery Date', sub: 'PO ' + po + ' ke saare items ki', icon: '📅', color: '#b45309', note: note, ok: '✔ Date save karo',
+        fields: [{ id: 'exp', label: 'Expected Delivery Date', type: 'date', req: 1, value: (L.map(function (r) { return r.expDate; }).filter(Boolean).sort()[0]) || '' }],
+        onOk: function (v) { if (!purOk(v.exp)) return 'Date sahi bharo.'; L.forEach(function (r) { r.expDate = v.exp; r.updatedAt = now(); }); fin('Sent to Vendor', '📅 PO ' + po + ': expected date set'); } });
+    } else {
+      purStepModal({ title: 'Poora PO Received', sub: 'PO ' + po + ' ka saara maal aa gaya', icon: '✅', color: '#15803d', note: note + '<br><small>Har item ki poori Qty Received maani jayegi. Kam maal aaya ho to item ke saamne wala "✅ Received" dabao.</small>', ok: '✔ ' + L.length + ' item Received karo',
+        fields: [{ id: 'date', label: 'Material Received Date', type: 'date', req: 1, value: purToday(), half: 1 }, { id: 'ch', label: 'Challan / Invoice No.', ph: 'optional', half: 1 },
+          { id: 'stock', type: 'check', label: 'Ye qty Spare Inventory me stock me add karo', value: true, hint: 'Service / Freight items ka stock nahi judta. Stock pehle hi Inventory me add kar chuke ho to tick hata do (double count nahi hoga).' }],
+        onOk: function (v) { if (!purOk(v.date)) return 'Received date sahi bharo.'; var added = 0;
+          L.forEach(function (r) {
+            r.status = 'Received'; r.recDate = v.date; r.recQty = num(r.qty); r.challan = v.ch || r.challan || ''; r.sapPending = 0; r.updatedAt = now();
+            if (v.stock && !isSvc(r)) { try { if (purchaseAddToInventory(r, true)) added++; } catch (x) { console.warn('po bulk stock', x); } } else r.stockAdded = false;
+          });
+          fin('Received', '✅ PO ' + po + ': ' + L.length + ' item Received' + (added ? ' · ' + added + ' ka stock Inventory me add' : '')); } });
+    }
+  };
+})();
+</script>
 </body>
 </html>
