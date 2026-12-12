@@ -7190,20 +7190,53 @@ function gsJsonpPull(cfg,since,timeoutMs,extraQs){
 }
 async function gsPullPaged(cfg,since,mods){
  if(Number(since||0)>0&&!mods)return gsJsonpPull(cfg,since);
- let offset=0,rows=[],maxSrv=0,guard=0;
- for(;;){
-  const qs='&offset='+offset+'&limit=150'+(mods?'&mods='+encodeURIComponent(mods.join(',')):'');
+ // v258: pages ek-ek karke nahi, 4 ek saath (parallel). Server (Code.gs v18+) 'total' batata hai; purana Code.gs ho to pehle jaisa sequential.
+ const LIM=300,CONC=4,mq=mods?'&mods='+encodeURIComponent(mods.join(',')):'';
+ const fetchPage=async function(off,lim){
   let out=null,err=null;
   for(let t=0;t<4&&!out;t++){
-   try{out=await gsJsonpPull(cfg,since,40000,qs)}catch(e){err=e;await new Promise(function(r){setTimeout(r,1500)})}
+   try{out=await gsJsonpPull(cfg,since,40000,'&offset='+off+'&limit='+lim+mq)}catch(e){err=e;await new Promise(function(r){setTimeout(r,1500)})}
   }
   if(!out)throw err||new Error('Google Sheet read failed');
-  rows=rows.concat(out.rows||[]);if(Number(out.maxSrv||0)>maxSrv)maxSrv=Number(out.maxSrv);
-  if(out.next===undefined||out.next===null||out.next<0||out.next<=offset)break;   // done (ya purana Code.gs: sab ek saath aa gaya)
-  offset=out.next;
-  if(++guard>2000)break;
-  gsStatus('⏳ Server se data aa raha hai… '+rows.length+' records');
+  return out;
+ };
+ const first=await fetchPage(0,LIM);
+ let rows=(first.rows||[]).slice(),maxSrv=Number(first.maxSrv||0);
+ const total=Number(first.total);
+ let next=first.next;
+ if(next===undefined||next===null||next<0||next<=0)return {ok:true,rows:rows,maxSrv:maxSrv};
+ if(!(total>0)){   // purana Code.gs: sequential
+  let offset=next,guard=0;
+  for(;;){
+   const out=await fetchPage(offset,150);
+   rows=rows.concat(out.rows||[]);if(Number(out.maxSrv||0)>maxSrv)maxSrv=Number(out.maxSrv);
+   if(out.next===undefined||out.next===null||out.next<0||out.next<=offset)break;
+   offset=out.next;if(++guard>2000)break;
+   gsStatus('⏳ Server se data aa raha hai… '+rows.length+' records');
+  }
+  return {ok:true,rows:rows,maxSrv:maxSrv};
  }
+ // first page ne [0,next) diya; baaki ko LIM ke tukdo me baanto
+ const tasks=[];for(let o=next;o<total;o+=LIM)tasks.push(o);
+ const results=new Array(tasks.length);let ti=0,got=rows.length;
+ const worker=async function(){
+  for(;;){
+   const k=ti++;if(k>=tasks.length)return;
+   const off=tasks[k],end=Math.min(off+LIM,total);
+   let part=[],cur=off,guard=0;
+   while(cur>=0&&cur<end&&guard++<50){
+    const out=await fetchPage(cur,end-cur);   // server ne size-limit se page chhota kiya ho to bacha hua hissa yahin poora karo
+    part=part.concat(out.rows||[]);if(Number(out.maxSrv||0)>maxSrv)maxSrv=Number(out.maxSrv);
+    if(!(out.rows||[]).length)break;
+    cur=(out.next===undefined||out.next===null||out.next<0)?-1:out.next;
+   }
+   results[k]=part;got+=part.length;
+   gsStatus('⏳ Server se data aa raha hai… '+got+' / '+total+' records');
+  }
+ };
+ const ws=[];for(let w=0;w<Math.min(CONC,tasks.length);w++)ws.push(worker());
+ await Promise.all(ws);
+ results.forEach(function(p){if(p)rows=rows.concat(p)});
  return {ok:true,rows:rows,maxSrv:maxSrv};
 }
 async function gsServerMax(cfg){
