@@ -132,7 +132,7 @@
 })();
 </script>
 <script>/* FIX v122: pwHr startup pe hi chahiye (renderDG), isliye sabse pehle define */function pwHr(v){if(v==null||v==='')return NaN;var t=String(v).trim();if(t.indexOf(':')>=0){var p=t.split(':'),h=Number(p[0]),m=Number(p[1]||0);return isFinite(h)&&isFinite(m)?h+m/60:NaN}var n=Number(t);return isFinite(n)?n:NaN}</script>
-<script>window.APP_VERSION='160-sno-stable';</script>
+<script>window.APP_VERSION='260-layout';</script>
 <script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v='+encodeURIComponent(window.APP_VERSION||'0')).then(function(r){try{r.update()}catch(e){}}).catch(function(e){console.warn('SW',e)})})}</script>
 <title>Milestone Gears Ltd. Unit-7 | Maintenance & Utility Daily Log</title>
 <style>
@@ -13741,6 +13741,55 @@ html:not(.aam-tl) body main.wrap section.panel .card button.secondary:not(.dange
 html:not(.aam-tl) body main.wrap section.panel .card button.primary,html:not(.aam-tl) body main.wrap section.panel .utility-form-card button.primary,html:not(.aam-tl) body main.wrap section.panel .airc-card button.primary{background:linear-gradient(135deg,#1d5b8e,#2a7fc4)!important;color:#fff!important;border:1px solid #5aa5e0!important}
 }
 </style>
+<style id="v259-monthsel">
+/* ===== v259: Power Factor / Power Cut / DG Reading - daily register "Month" selector app theme se match (navy dark + light switch) ===== */
+@media screen{
+html body main.wrap section.panel .utility-table-head select:not(table select){min-height:40px!important;min-width:150px;padding:6px 32px 6px 12px!important;border-radius:10px!important;font-size:13px!important;font-weight:600;cursor:pointer}
+html:not(.aam-tl) body main.wrap section.panel .utility-table-head select:not(table select){background-color:#112b45!important;color:#e6f0fa!important;border:1px solid #3b6288!important;color-scheme:dark;box-shadow:none!important}
+html:not(.aam-tl) body main.wrap section.panel .utility-table-head select:not(table select):focus{border-color:#7dd3fc!important;outline:2px solid rgba(125,211,252,.35)!important}
+html:not(.aam-tl) body main.wrap section.panel .utility-table-head option{background:#112b45;color:#e6f0fa}
+html.aam-tl body main.wrap section.panel .utility-table-head select:not(table select){background-color:#fff!important;color:#0b1f4a!important;border:1px solid #c5d1de!important}
+html.aam-tl body main.wrap section.panel .utility-table-head select:not(table select):focus{border-color:#123c62!important;box-shadow:0 0 0 1px #123c62!important;outline:0!important}
+}
+@media(max-width:850px){html body main.wrap section.panel .utility-table-head select:not(table select){font-size:16px!important}}
+@media(max-width:480px){.utility-table-head{flex-wrap:wrap;gap:8px}.utility-table-head>div{display:flex;align-items:center;gap:6px}}
+</style>
+<style id="v260-layout">
+/* ===== v260: poore app ka layout polish - mobile + PC (fields align, kate hue select/month, tiles, filters) ===== */
+@media screen{
+html body main.wrap section.panel .form .field>label{display:flex;align-items:flex-end;line-height:1.25}
+html body main.wrap section.panel input:not([type=checkbox]):not([type=radio]):not([type=file]),html body main.wrap section.panel select{text-overflow:ellipsis}
+html body main.wrap section.panel input::placeholder{font-size:13px;text-overflow:ellipsis}
+html body main.wrap section.panel .summary .stat{min-width:0;overflow-wrap:break-word;word-break:normal;hyphens:none}
+html:not(.aam-tl) body main.wrap section.panel input[type=file]{background:#112b45!important;color:#e6f0fa!important;border:1px dashed #3b6288!important;border-radius:10px!important;padding:9px 10px!important;min-height:0!important;width:100%;color-scheme:dark;font-size:13px!important}
+html:not(.aam-tl) body main.wrap section.panel input[type=file]::file-selector-button{background:#1d4467;color:#e6f0fa;border:1px solid #3b6288;border-radius:8px;padding:6px 12px;margin-right:10px;font:inherit;cursor:pointer}
+html:not(.aam-tl) body main.wrap section.panel .utility-reading-box{background:#0e2238!important;border:1px solid #2a4a6b!important;color:#e6f0fa!important}
+html:not(.aam-tl) body main.wrap section.panel .utility-reading-box .rh{background:#12304e!important;color:#d6e6f5!important;border-bottom:1px solid #2a4a6b!important}
+html body main.wrap table.aam-cv td{overflow-wrap:break-word;word-break:normal!important}
+html body main.wrap table.aam-cv td>*{min-width:0;max-width:100%;overflow-wrap:anywhere;flex-shrink:1}
+html body main.wrap section.panel .toolbar>input:not([type=checkbox]):not([type=radio]):not([type=date]):not([type=month]):not([type=time]):not([type=number]){flex:1 1 220px;min-width:0}
+html body main.wrap section.panel .toolbar>select{flex:1 1 150px;min-width:0}
+}
+@media screen and (max-width:700px){
+html body main.wrap section.panel .form .field:has(>select),
+html body main.wrap section.panel .form .field:has(>input[type=month]),
+html body main.wrap section.panel .form .field:has(>textarea),
+html body main.wrap section.panel .mrg .field:has(>select),
+html body main.wrap section.panel .mrg .field:has(>input[type=month]){grid-column:1/-1}
+html body main.wrap section.panel [id$="__sum"]>.stat:first-child{grid-column:1/-1}
+html body main.wrap section.panel .toolbar>input:not([type=checkbox]):not([type=radio]):not([type=date]):not([type=month]):not([type=time]):not([type=number]){flex:1 1 100%}
+html body main.wrap section.panel .toolbar>select{flex:1 1 calc(50% - 8px)}
+html body main.wrap section.panel .purFlow{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:visible!important}
+html body main.wrap section.panel .purFlow>.purArr{display:none!important}
+html body main.wrap section.panel .purFlow>.purStep{width:100%!important;min-width:0;margin:0!important}
+html body main.wrap section.panel .airc-module{padding:0!important;background:transparent!important}
+html body main.wrap section.panel .airc-head{flex-wrap:wrap}
+html body main.wrap section.panel .airc-head select{flex:0 0 auto;min-width:140px}
+html body main.wrap .pmh-flow{padding-right:14px}
+html body main.wrap section.panel .mrg input[type=date],html body main.wrap section.panel .form input[type=date],html body main.wrap section.panel .form input[type=time]{padding-left:8px!important;padding-right:6px!important;font-size:15px!important}
+}
+@media print{html body main.wrap section.panel .form .field>label{min-height:0!important}}
+</style>
 <style id="mmsFontFix">
 /* ===== font fix: dark/navy surfaces par white text saaf dikhe (screen only, print formats Arial hi rahenge) ===== */
 @media screen{
@@ -23634,6 +23683,32 @@ window.openEmpLoginList=function(){
   b.innerHTML='<h3>🩺 Health Check (Data Validation)</h3><button onclick="mmsSysHealth()">Run Health Check</button><div id="mmsHealthOut" style="font-size:12px;margin-top:6px"></div><div class="sub">Storage, users, backup, sync aur app version ek jagah check hota hai.</div>';
   g.appendChild(b)}
  document.addEventListener('DOMContentLoaded',function(){setTimeout(inject,800)});
+})();
+</script>
+<script id="v260-align">
+/* v260: form grid me jis row ke label alag-alag lines ke hain, un sabke label ek barabar height - input ek hi line me */
+(function(){
+ var t=null;
+ function align(){
+  try{
+   document.querySelectorAll('main.wrap section.panel .form, main.wrap section.panel .mrg').forEach(function(f){
+    if(!f.offsetParent)return;
+    var fl=[].slice.call(f.children).filter(function(c){return c.classList&&c.classList.contains('field')&&c.offsetParent});
+    var rows={};
+    fl.forEach(function(c){var l=c.querySelector(':scope>label');if(l)l.style.minHeight=''});
+    fl.forEach(function(c){var l=c.querySelector(':scope>label');if(!l)return;var k=Math.round(c.offsetTop/4);(rows[k]=rows[k]||[]).push(l)});
+    Object.keys(rows).forEach(function(k){var a=rows[k];if(a.length<2)return;var m=0;a.forEach(function(l){m=Math.max(m,l.offsetHeight)});a.forEach(function(l){if(l.offsetHeight<m)l.style.minHeight=m+'px'})});
+   });
+  }catch(e){}
+ }
+ function sched(){clearTimeout(t);t=setTimeout(align,150)}
+ function boot(){
+  align();
+  try{new MutationObserver(sched).observe(document.querySelector('main.wrap')||document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']})}catch(e){}
+  window.addEventListener('resize',sched);window.addEventListener('orientationchange',sched);
+  document.addEventListener('click',function(){setTimeout(sched,250)},true);
+ }
+ if(document.readyState==='complete')setTimeout(boot,600);else window.addEventListener('load',function(){setTimeout(boot,600)});
 })();
 </script>
 </body>
